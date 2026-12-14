@@ -1,0 +1,46 @@
+"""Runs the real SQL against the running stand (Synapse schema of the pinned version).
+
+The fake connection in the other tests cannot tell whether the SQL is valid; this can.
+Skipped when the stand is not running.
+"""
+
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from e2ee_audit import db
+from e2ee_audit.__main__ import AuditError, read_password
+
+REPO_ENV = Path(__file__).resolve().parents[3] / ".env"
+
+
+@pytest.fixture(scope="module")
+def conn():
+    try:
+        password = read_password(str(REPO_ENV))
+        c = psycopg.connect(
+            host="127.0.0.1", port=5432, dbname="synapse", user="audit_ro",
+            password=password, connect_timeout=3,
+        )
+    except (AuditError, psycopg.OperationalError) as e:
+        pytest.skip(f"stand not running: {e}")
+    yield c
+    c.close()
+
+
+def test_queries_run_against_real_schema(conn):
+    data = db.fetch_all(conn, sample_chars=20)
+    for row in data.rooms + data.encryption:
+        assert len(row) == 2
+    for room_id, event_type, n in data.counts:
+        assert room_id.startswith("!") and event_type in db.EVENT_TYPES and n > 0
+    for _, _, text in data.samples:
+        assert text is None or len(text) <= 20
+
+
+def test_audit_role_cannot_write(conn):
+    with pytest.raises(psycopg.Error):
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET admin = 1")
+    conn.rollback()

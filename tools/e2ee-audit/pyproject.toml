@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "e2ee-audit"
+version = "0.1.0"
+description = "Looks at a Synapse database the way its admin would and reports which rooms store readable messages."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.2,<4"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-cov>=5"]
+
+[project.scripts]
+e2ee-audit = "e2ee_audit.__main__:main"
+
+[tool.setuptools]
+packages = ["e2ee_audit"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
