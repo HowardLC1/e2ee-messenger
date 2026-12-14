@@ -65,5 +65,17 @@ services:
     # healthcheck is built into the image: wget http://localhost:80/config.json
     restart: unless-stopped
 
+  # Optional, off by default. Shares the app over a temporary HTTPS address
+  # (https://<random>.trycloudflare.com) without an account, a domain or opening ports.
+  # Start/stop with scripts\share.ps1. Only Element's nginx is exposed: the app and the
+  # client API. PostgreSQL, Synapse's own port and its admin API are not reachable.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --url http://element:80
+    depends_on:
+      element:
+        condition: service_healthy
+
 volumes:
   synapse_db:

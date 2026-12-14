@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- EncryptedChat icon: a shield (security) holding a chat bubble locked with a keyhole. -->
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b141a"/>
+  <path d="M256 64 L412 122 V242 C412 342 346 414 256 448 C166 414 100 342 100 242 V122 Z" fill="url(#shield)"/>
+  <path d="M206 176 H306 A40 40 0 0 1 346 216 V276 A40 40 0 0 1 306 316 H236 L196 350 L202 316 A40 40 0 0 1 166 276 V216 A40 40 0 0 1 206 176 Z" fill="#ffffff"/>
+  <circle cx="256" cy="232" r="22" fill="#0b141a"/>
+  <path d="M245 246 H267 L274 290 H238 Z" fill="#0b141a"/>
+</svg>

@@ -3,7 +3,36 @@
 #   - adds one stylesheet (element/branding/theme.css) to index.html,
 #   - swaps the app name/colour in index.html meta tags,
 #   - serves our icons and manifest instead of Element's.
+#   - proxies the Matrix API to Synapse, so the app and the server share one address
+#     (needed when the stand is shared through a tunnel, see scripts/share.ps1).
 # Mounted over /etc/nginx/templates/default.conf.template by compose.yaml.
+
+# Scheme the visitor used: https when it comes through the Cloudflare tunnel, else http.
+# Only the literal "https" is accepted, so a forged header cannot inject text into JSON.
+map $http_x_forwarded_proto $ec_scheme {
+    default $scheme;
+    https   https;
+}
+
+# Port the visitor used, taken only if it is digits (8080 locally; none through the tunnel).
+# ($host itself is validated by nginx and carries no port.)
+map $http_host $ec_port_raw {
+    default                 "";
+    "~:(?<p>[0-9]{1,5})$"   $p;
+}
+# Empty for the scheme's default port, else ":<port>".
+map $ec_port_raw $ec_port {
+    ""       "";
+    default  ":$ec_port_raw";
+}
+
+# Real visitor IP for Synapse's per-address login rate limit. Cloudflare sets
+# Cf-Connecting-Ip itself (a visitor cannot forge it); a client-sent X-Forwarded-For
+# is never passed on, so it cannot be used to dodge the limit.
+map $http_cf_connecting_ip $ec_client_ip {
+    default $http_cf_connecting_ip;
+    ""      $remote_addr;
+}
 
 server {
     listen       ${ELEMENT_WEB_PORT};
@@ -57,6 +86,41 @@ server {
     location /config {
         root /tmp/element-web-config;
         add_header Cache-Control "no-cache";
+        # The app talks to the server through this same address (see /_matrix/ below),
+        # whatever it is: http://localhost:8080 locally, https://<random>.trycloudflare.com when shared.
+        sub_filter_types application/json;
+        sub_filter_once off;
+        sub_filter '"http://localhost:8008"' '"$ec_scheme://$host$ec_port"';
+    }
+
+    # Login response only (regex locations match in order, so this one comes first): Synapse names itself there by public_baseurl
+    # (http://localhost:8008/) in "well_known", and a visitor's browser would then call its own
+    # localhost. Rewritten only here, so message contents elsewhere are never altered.
+    location ~ ^/_matrix/client/(v3|r0)/login$ {
+        proxy_pass http://synapse:8008;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $ec_client_ip;
+        proxy_set_header X-Forwarded-Proto $ec_scheme;
+        proxy_set_header Accept-Encoding "";
+        sub_filter_types application/json;
+        sub_filter_once off;
+        sub_filter '"http://localhost:8008/"' '"$ec_scheme://$host$ec_port/"';
+    }
+    # Rest of the Matrix client API -> Synapse. Federation, key server and admin API are not proxied.
+    location ~ ^/(_matrix/(client|media)|_synapse/client)(/|$) {
+        proxy_pass http://synapse:8008;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $ec_client_ip;
+        proxy_set_header X-Forwarded-Proto $ec_scheme;
+        proxy_http_version 1.1;
+        client_max_body_size 50M;
+        proxy_read_timeout 120s;
+    }
+    location = /.well-known/matrix/client {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "no-store";
+        return 200 '{"m.homeserver":{"base_url":"$ec_scheme://$host$ec_port/"}}';
     }
     location /modules {
         alias /modules;

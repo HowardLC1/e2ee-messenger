@@ -4,6 +4,8 @@ A private messenger on [Matrix](https://matrix.org) with end-to-end encryption, 
 that check that encryption **from the attacker's side**: the server admin reading the database, and
 someone recording the network traffic, and someone who logs in with a stolen password.
 
+**Project page:** https://howardlc1.github.io/e2ee-messenger/
+
 ![EncryptedChat: an encrypted room](docs/img/chat.png)
 
 The question this project answers with evidence, not with claims:
@@ -104,6 +106,19 @@ python -m venv .venv
 `--json` prints machine-readable output. Run the tests with
 `.\.venv\Scripts\python -m pip install -e ".\tools\e2ee-audit[test]"` and then `.\.venv\Scripts\python -m pytest tools\e2ee-audit`.
 
+### Show it to someone (temporary public link)
+
+```powershell
+.\scripts\share.ps1          # prints https://<random>.trycloudflare.com
+.\scripts\share.ps1 -Stop    # back to local-only
+```
+
+This uses a free Cloudflare quick tunnel: no account, no domain, no open ports on your router. The link is HTTPS,
+so login tokens are not exposed the way they are on plain HTTP (Proof 2). It works only while this computer is on,
+and the address changes every time. Only the app and the Matrix client API go through it: PostgreSQL and Synapse's
+admin API stay unreachable, and registration is still closed. Hand out a demo login only to people you trust,
+and stop sharing afterwards.
+
 To stop the stand: `docker compose down`. To delete everything, including messages and keys:
 `docker compose down -v` and remove the `data` folder.
 
@@ -114,16 +129,18 @@ compose.yaml              the stand: Synapse, PostgreSQL, Element Web (127.0.0.1
 synapse/override.yaml     server settings: Postgres, no registration, no federation
 postgres/init/            creates the read-only audit_ro role
 element/                  Element config, theme, icon, nginx template
-scripts/                  setup.ps1, create-users.ps1
+scripts/                  setup.ps1, create-users.ps1, share.ps1 (temporary public link)
 tools/e2ee-audit/         the audit tool and its tests
-docs/                     the experiments and their results
+docs/                     the experiments and their results; index.html is the project page
 ```
 
 ## Limits and honest notes
 
-- This is a **local demo**, not a production server: no TLS, no backups, one machine. Every port is bound
-  to `127.0.0.1` (PostgreSQL's port is open only for the audit tool). Do not change those bindings or put the
-  stand behind a tunnel: without TLS, anyone on the path gets login tokens (see Proof 2).
+- This is a **local demo**, not a production server: no backups, one machine, and the server is named
+  `localhost` (user ids look like `@bob:localhost`, and a Matrix server name cannot be changed later). Every
+  port is bound to `127.0.0.1` (PostgreSQL's port is open only for the audit tool). Do not change those
+  bindings: without TLS, anyone on the path gets login tokens (see Proof 2). To show it to someone, use
+  `scripts\share.ps1`, which adds HTTPS. A real public server would need its own domain, TLS and updates.
 - `e2ee-audit` reads Synapse's internal tables, which are not a stable API. It is checked against
   Synapse v1.167.0; another version may need its queries updated.
 - "Encrypted" in the audit means message bodies are stored only as Megolm ciphertext. It says nothing

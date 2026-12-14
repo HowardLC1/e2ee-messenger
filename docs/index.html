@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EncryptedChat: E2EE seen from the attacker's side</title>
+<meta name="description" content="A Matrix messenger with end-to-end encryption, tested from the attacker's side: server admin, network eavesdropper, stolen password.">
+<meta name="theme-color" content="#0b141a">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#0b141a; --panel:#111b21; --raised:#1f2c33; --line:#26353d; --text:#e9edef; --muted:#9fb0b8; --accent:#2dd4bf; --no:#5eead4; --yes:#fca5a5; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); }
+  main { max-width:960px; margin:0 auto; padding:48px 20px 80px; }
+  header { display:flex; gap:20px; align-items:center; margin-bottom:28px; }
+  header img { width:72px; height:72px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0; }
+  h2 { font-size:1.35rem; margin:48px 0 12px; }
+  .lead { color:var(--muted); margin:4px 0 0; }
+  blockquote { margin:24px 0; padding:16px 20px; background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.35); border-radius:8px; font-size:1.15rem; }
+  .shot { width:100%; border-radius:12px; border:1px solid var(--line); display:block; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; background:var(--panel); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:var(--raised); font-weight:600; }
+  tr:last-child td { border-bottom:none; }
+  .no { color:var(--no); font-weight:600; }
+  .yes { color:var(--yes); font-weight:600; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; }
+  .card p { margin:0 0 10px; color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  figure { margin:0; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:6px; }
+  code { background:var(--raised); padding:1px 6px; border-radius:4px; }
+  .btns { display:flex; gap:12px; flex-wrap:wrap; margin-top:20px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:999px; background:var(--accent); color:#04201c; font-weight:600; text-decoration:none; }
+  .btn.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  footer { margin-top:56px; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.svg" alt="">
+    <div>
+      <h1>EncryptedChat</h1>
+      <p class="lead">A private Matrix messenger with end-to-end encryption, tested from the attacker's side.</p>
+    </div>
+  </header>
+
+  <blockquote>If I run the server, see all the traffic, or know your password, what can I actually read?</blockquote>
+
+  <img class="shot" src="img/chat.png" alt="EncryptedChat web app showing an encrypted room with two messages">
+
+  <div class="btns">
+    <a class="btn" href="https://github.com/HowardLC1/e2ee-messenger">Source code on GitHub</a>
+    <a class="btn alt" href="https://github.com/HowardLC1/e2ee-messenger#quick-start">Run it yourself</a>
+  </div>
+
+  <h2>What the experiments showed</h2>
+  <p>Every result below was recorded on a running copy of the stand, with the exact commands in the linked write-ups.</p>
+  <table>
+    <tr><th></th><th>Server admin (database)</th><th>Network eavesdropper (plain HTTP)</th></tr>
+    <tr><td>Text of messages in an encrypted room</td><td class="no">no (0 matches)</td><td class="no">no (0 matches)</td></tr>
+    <tr><td>Text of messages in an unencrypted room</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+    <tr><td>Who talks to whom, when, room names</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+    <tr><td>Login tokens (take over the session)</td><td>–</td><td class="yes">yes, so HTTPS is still required</td></tr>
+  </table>
+  <table>
+    <tr><th>Attacker logs in as bob with his password, on a new device</th><th>Result</th></tr>
+    <tr><td>Messages sent before the attacker logged in</td><td class="no">cannot decrypt (ciphertext, 0 keys)</td></tr>
+    <tr><td>Messages sent after the attacker reset bob's identity</td><td class="yes">readable, unless alice heeds the “identity was reset” warning</td></tr>
+  </table>
+
+  <h2>The three proofs</h2>
+  <div class="cards">
+    <div class="card"><h3>1. The server admin</h3><p>Searching the Synapse database for the words of an encrypted message finds nothing. Unencrypted rooms are readable.</p><a href="01-database.html">Read proof 1 →</a></div>
+    <div class="card"><h3>2. The eavesdropper</h3><p>A full traffic capture contains ciphertext only, but on plain HTTP it also leaks login tokens.</p><a href="02-network.html">Read proof 2 →</a></div>
+    <div class="card"><h3>3. The stolen password</h3><p>A new device cannot unlock past messages; it can join future ones if contacts ignore the warning.</p><a href="03-devices.html">Read proof 3 →</a></div>
+  </div>
+
+  <div class="grid2" style="margin-top:20px">
+    <figure><img class="shot" src="img/attacker-future.png" alt="Attacker's view: the old message cannot be decrypted, a newer one is readable"><figcaption>Attacker logged in as bob: the earlier message stays locked.</figcaption></figure>
+    <figure><img class="shot" src="img/alice-warning.png" alt="alice's view with a warning that bob's identity was reset"><figcaption>alice is warned that bob's identity was reset.</figcaption></figure>
+  </div>
+
+  <h2>What is mine, and what is not</h2>
+  <p>I did not write a messenger or any cryptography: encryption is done by well-reviewed open-source software,
+     used unmodified from official images (Synapse and Element Web, AGPL; PostgreSQL). My part:</p>
+  <ul>
+    <li>a closed, local-only deployment with a read-only database role for auditing;</li>
+    <li><code>e2ee-audit</code>, a Python tool (38 tests) that reports, room by room, what the server can read;</li>
+    <li>the three experiments and their write-ups, including what end-to-end encryption does <em>not</em> hide;</li>
+    <li>the EncryptedChat look and icon, without forking Element.</li>
+  </ul>
+
+  <h2>Threat model, in one paragraph</h2>
+  <p>Protected: the content of messages in encrypted rooms, from the server and from anyone on the network.
+     Not protected: metadata (who, with whom, when, room names), rooms where encryption is off, a compromised device,
+     a stolen password going forward if contacts ignore warnings, and the connection itself without HTTPS.</p>
+
+  <footer>
+    MIT-licensed code · <a href="https://github.com/HowardLC1/e2ee-messenger">github.com/HowardLC1/e2ee-messenger</a><br>
+    This page is a static description of the project. It does not run a server and collects no data.
+  </footer>
+</main>
+</body>
+</html>
