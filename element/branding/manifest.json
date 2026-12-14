@@ -1,0 +1,15 @@
+{
+    "name": "EncryptedChat",
+    "short_name": "EncryptedChat",
+    "display": "standalone",
+    "theme_color": "#0b141a",
+    "background_color": "#0b141a",
+    "start_url": "index.html",
+    "icons": [
+        { "src": "/encryptedchat/icons/120.png", "sizes": "120x120", "type": "image/png" },
+        { "src": "/encryptedchat/icons/144.png", "sizes": "144x144", "type": "image/png" },
+        { "src": "/encryptedchat/icons/180.png", "sizes": "180x180", "type": "image/png" },
+        { "src": "/encryptedchat/icons/512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/encryptedchat/icons/1024.png", "sizes": "1024x1024", "type": "image/png" }
+    ]
+}

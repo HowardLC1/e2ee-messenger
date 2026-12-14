@@ -12,29 +12,19 @@
     "embedded_pages": {
         "login_for_welcome": true
     },
-    "default_theme": "custom-EncryptedChat",
+    "branding": {
+        "auth_header_logo_url": "encryptedchat/logo.svg",
+        "welcome_background_url": "encryptedchat/login-background.svg",
+        "auth_footer_links": []
+    },
+    "default_theme": "dark",
     "setting_defaults": {
         "UIFeature.registration": false,
         "UIFeature.passwordReset": false,
         "UIFeature.identityServer": false,
         "UIFeature.feedback": false,
         "UIFeature.voip": false,
-        "custom_themes": [
-            {
-                "name": "EncryptedChat",
-                "is_dark": true,
-                "compound": {
-                    "--cpd-color-text-action-accent": "#2dd4bf",
-                    "--cpd-color-icon-accent-primary": "#2dd4bf",
-                    "--cpd-color-icon-accent-tertiary": "#2dd4bf",
-                    "--cpd-color-bg-accent-rest": "#14b8a6",
-                    "--cpd-color-bg-accent-hovered": "#0d9488",
-                    "--cpd-color-bg-accent-pressed": "#0f766e",
-                    "--cpd-color-border-accent-subtle": "#115e59",
-                    "--cpd-color-bg-canvas-default": "#0b1220",
-                    "--cpd-color-bg-subtle-secondary": "#111a2e"
-                }
-            }
-        ]
+        "layout": "bubble",
+        "use_system_theme": false
     }
 }

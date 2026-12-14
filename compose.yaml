@@ -53,6 +53,9 @@ services:
     image: vectorim/element-web:v1.12.36
     volumes:
       - ./element/config.json:/app/config.json:ro
+      # Branding without forking Element: our stylesheet, icons and an nginx template that wires them in
+      - ./element/branding:/app/encryptedchat:ro
+      - ./element/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     ports:
       - "127.0.0.1:8080:80"
     depends_on:

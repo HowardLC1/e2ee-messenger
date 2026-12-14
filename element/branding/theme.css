@@ -1,0 +1,123 @@
+/*
+ * EncryptedChat look for stock Element Web v1.12.36: a dark messenger in the style of
+ * WhatsApp / Telegram desktop (flat panels, chat bubbles, doodle wallpaper, teal accent).
+ *
+ * Injected into index.html by element/nginx.conf.template. Everything is scoped to
+ * .cpd-theme-dark (Element's dark theme, the default in config.json), so if a user picks the
+ * light or high-contrast theme in settings they get stock Element instead of a half-styled mix.
+ * Element's own colour tokens live in CSS @layer blocks; these unlayered rules override them.
+ * Selectors that name Element classes depend on the pinned version: re-check after upgrading.
+ */
+
+.cpd-theme-dark {
+    /* Palette */
+    --ec-chat-bg: #0b141a;      /* conversation area */
+    --ec-panel: #111b21;        /* room list, side panels */
+    --ec-raised: #202c33;       /* headers, composer, dialogs, other people's bubbles */
+    --ec-selected: #2a3942;     /* selected / hovered room */
+    --ec-line: #222d34;         /* separators */
+    --ec-text: #e9edef;
+    --ec-text-muted: #8696a0;
+    --ec-accent: #14b8a6;
+    --ec-accent-text: #2dd4bf;
+    --ec-own-bubble: #0f4f4a;   /* my messages */
+
+    /* Compound design tokens used throughout Element */
+    --cpd-color-bg-canvas-default: var(--ec-chat-bg);
+    --cpd-color-bg-canvas-default-level-1: var(--ec-panel);
+    --cpd-color-bg-subtle-primary: var(--ec-selected);
+    --cpd-color-bg-subtle-secondary: var(--ec-raised);
+    --cpd-color-bg-subtle-secondary-level-0: var(--ec-panel);
+    --cpd-color-bg-action-secondary-rest: var(--ec-raised);
+    --cpd-color-bg-action-secondary-hovered: var(--ec-selected);
+    --cpd-color-text-primary: var(--ec-text);
+    --cpd-color-text-secondary: var(--ec-text-muted);
+    --cpd-color-icon-primary: var(--ec-text);
+    --cpd-color-icon-secondary: var(--ec-text-muted);
+    --cpd-color-icon-tertiary: var(--ec-text-muted);
+    --cpd-color-border-interactive-secondary: var(--ec-line);
+    --cpd-color-border-interactive-primary: #3b4a54;
+    --cpd-color-text-action-accent: var(--ec-accent-text);
+    --cpd-color-icon-accent-primary: var(--ec-accent-text);
+    --cpd-color-icon-accent-tertiary: var(--ec-accent-text);
+    --cpd-color-bg-accent-rest: var(--ec-accent);
+    --cpd-color-bg-accent-hovered: #0d9488;
+    --cpd-color-bg-accent-pressed: #0f766e;
+    --cpd-color-border-accent-subtle: #115e59;
+
+    /* Older Element variables that some components still read */
+    --timeline-background-color: var(--ec-chat-bg);
+    --roomlist-background-color: var(--ec-panel);
+}
+
+/* ---- Side panels: flat, one shade lighter than the chat, like a messenger's chat list ---- */
+.cpd-theme-dark .mx_SpacePanel,
+.cpd-theme-dark .mx_LeftPanel,
+.cpd-theme-dark .mx_RoomList,
+.cpd-theme-dark .mx_RightPanel {
+    background-color: var(--ec-panel);
+}
+.cpd-theme-dark .mx_LeftPanel {
+    border-right: 1px solid var(--ec-line);
+}
+
+/* ---- Conversation: doodle wallpaper behind the bubbles ---- */
+.cpd-theme-dark .mx_RoomView_body {
+    background-color: var(--ec-chat-bg);
+    background-image: url("wallpaper.svg");
+    background-size: 120px 120px;
+}
+
+/* Room header and composer as solid bars, like the top and bottom of a messenger chat */
+.cpd-theme-dark .mx_RoomHeader,
+.cpd-theme-dark .mx_MessageComposer {
+    background-color: var(--ec-raised);
+    border-color: var(--ec-line);
+}
+.cpd-theme-dark .mx_MessageComposer_wrapper {
+    background-color: var(--ec-raised);
+}
+
+/* ---- Bubbles: mine in teal on the right, others' in grey on the left ---- */
+.cpd-theme-dark .mx_EventTile[data-layout="bubble"] {
+    --EventTile_bubble-background-color: var(--ec-raised);
+}
+.cpd-theme-dark .mx_EventTile[data-layout="bubble"][data-self="true"] {
+    --EventTile_bubble-background-color: var(--ec-own-bubble);
+}
+.cpd-theme-dark .mx_EventTile[data-layout="bubble"] .mx_EventTile_line {
+    background-color: var(--EventTile_bubble-background-color);
+}
+
+/* ---- "Explore rooms" / search (Spotlight) dialog ----
+ * Stock Element draws it without a backdrop and with the same colour as the page, so the page
+ * shows through around it and it seems to shimmer. Give it a dimmed backdrop and a solid card. */
+.cpd-theme-dark .mx_SpotlightDialog_wrapper {
+    background-color: rgba(0, 0, 0, 0.6);
+}
+.cpd-theme-dark .mx_SpotlightDialog_wrapper .mx_Dialog {
+    background-color: var(--ec-raised);
+    border: 1px solid var(--ec-line);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+.cpd-theme-dark .mx_SpotlightDialog_wrapper #mx_SpotlightDialog_keyboardPrompt {
+    background-color: var(--ec-raised);
+}
+/* Stock key caps are grey on grey (contrast 2.8:1); make them readable */
+.cpd-theme-dark .mx_SpotlightDialog_wrapper #mx_SpotlightDialog_keyboardPrompt kbd {
+    background-color: var(--ec-selected);
+    color: var(--ec-text);
+}
+
+/* No translucent "glass" frames anywhere: they blur and tint whatever is behind them */
+.cpd-theme-dark .mx_Dialog_border {
+    backdrop-filter: none;
+}
+
+/* Calmer motion for people who ask their OS for it */
+@media (prefers-reduced-motion: reduce) {
+    .cpd-theme-dark * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}

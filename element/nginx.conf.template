@@ -1,0 +1,67 @@
+# Element Web's own nginx template (image v1.12.36), plus EncryptedChat branding.
+# Element is NOT forked: the stock app is served unchanged, and nginx only
+#   - adds one stylesheet (element/branding/theme.css) to index.html,
+#   - swaps the app name/colour in index.html meta tags,
+#   - serves our icons and manifest instead of Element's.
+# Mounted over /etc/nginx/templates/default.conf.template by compose.yaml.
+
+server {
+    listen       ${ELEMENT_WEB_PORT};
+    listen  [::]:${ELEMENT_WEB_PORT};
+    server_name  localhost;
+
+    root   /usr/share/nginx/html;
+    index  index.html;
+
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+        sub_filter_once off;
+        sub_filter '</head>' '<link rel="stylesheet" href="/encryptedchat/theme.css"></head>';
+        sub_filter 'content="Element"' 'content="EncryptedChat"';
+        sub_filter '<meta name="theme-color" content="#ffffff">' '<meta name="theme-color" content="#0b141a">';
+        sub_filter 'href="vector-icons/' 'href="/encryptedchat/icons/';
+        # Link previews: our icon instead of an image fetched from app.element.io
+        sub_filter 'https://app.element.io/themes/element/img/logos/opengraph.png' '/encryptedchat/icons/512.png';
+    }
+    location = /version {
+        add_header Cache-Control "no-cache";
+    }
+    location /i18n/ {
+        add_header Cache-Control "no-cache";
+    }
+    location /usercontent/ {
+        add_header Cache-Control "no-cache";
+    }
+
+    # Branding files. no-cache so a changed icon or stylesheet shows up on reload.
+    location /encryptedchat/ {
+        add_header Cache-Control "no-cache";
+    }
+    # index.html links hashed names (e.g. 24.97ab000.png); ours are plain sizes.
+    location /encryptedchat/icons/ {
+        add_header Cache-Control "no-cache";
+        rewrite ^/encryptedchat/icons/(\d+)\.[0-9a-f]+\.png$ /encryptedchat/icons/$1.png break;
+    }
+    location = /manifest.json {
+        add_header Cache-Control "no-cache";
+        alias /usr/share/nginx/html/encryptedchat/manifest.json;
+    }
+    location = /favicon.ico {
+        alias /usr/share/nginx/html/encryptedchat/icons/favicon.ico;
+    }
+    location = /themes/element/img/logos/element-logo.svg {
+        alias /usr/share/nginx/html/encryptedchat/logo.svg;
+    }
+
+    # covers config.json and config.hostname.json requests as it is prefix.
+    location /config {
+        root /tmp/element-web-config;
+        add_header Cache-Control "no-cache";
+    }
+    location /modules {
+        alias /modules;
+    }
+    # redirect server error pages to the static page /50x.html
+    #
+    error_page   500 502 503 504  /50x.html;
+}

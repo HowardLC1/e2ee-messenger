@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <!-- Chat wallpaper tile: faint padlocks and dots, in the spirit of messenger doodle backgrounds. -->
+  <g fill="none" stroke="#16222a" stroke-width="2" stroke-linecap="round">
+    <rect x="16" y="26" width="20" height="16" rx="3"/>
+    <path d="M20 26 V21 A6 6 0 0 1 32 21 V26"/>
+    <rect x="76" y="86" width="20" height="16" rx="3"/>
+    <path d="M80 86 V81 A6 6 0 0 1 92 81 V86"/>
+    <path d="M86 20 L100 25 V34 C100 42 94 47 86 50 C78 47 72 42 72 34 V25 Z"/>
+    <path d="M14 92 H38 A6 6 0 0 1 44 98 V104 A6 6 0 0 1 38 110 H22 L16 114 V98 A6 6 0 0 1 14 92 Z"/>
+  </g>
+  <g fill="#16222a">
+    <circle cx="58" cy="60" r="2"/>
+    <circle cx="110" cy="62" r="1.5"/>
+    <circle cx="54" cy="8" r="1.5"/>
+  </g>
+</svg>
