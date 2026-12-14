@@ -1,0 +1,40 @@
+{
+    "default_server_config": {
+        "m.homeserver": {
+            "base_url": "http://localhost:8008",
+            "server_name": "localhost"
+        }
+    },
+    "disable_custom_urls": true,
+    "disable_guests": true,
+    "brand": "EncryptedChat",
+    "show_labs_settings": false,
+    "embedded_pages": {
+        "login_for_welcome": true
+    },
+    "default_theme": "custom-EncryptedChat",
+    "setting_defaults": {
+        "UIFeature.registration": false,
+        "UIFeature.passwordReset": false,
+        "UIFeature.identityServer": false,
+        "UIFeature.feedback": false,
+        "UIFeature.voip": false,
+        "custom_themes": [
+            {
+                "name": "EncryptedChat",
+                "is_dark": true,
+                "compound": {
+                    "--cpd-color-text-action-accent": "#2dd4bf",
+                    "--cpd-color-icon-accent-primary": "#2dd4bf",
+                    "--cpd-color-icon-accent-tertiary": "#2dd4bf",
+                    "--cpd-color-bg-accent-rest": "#14b8a6",
+                    "--cpd-color-bg-accent-hovered": "#0d9488",
+                    "--cpd-color-bg-accent-pressed": "#0f766e",
+                    "--cpd-color-border-accent-subtle": "#115e59",
+                    "--cpd-color-bg-canvas-default": "#0b1220",
+                    "--cpd-color-bg-subtle-secondary": "#111a2e"
+                }
+            }
+        ]
+    }
+}

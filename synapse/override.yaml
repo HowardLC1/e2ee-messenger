@@ -1,0 +1,22 @@
+# Committed overrides for the generated data/synapse/homeserver.yaml.
+# Synapse merges config files shallowly: each top-level key here replaces the generated one.
+
+public_baseurl: http://localhost:8008/
+
+# Closed server: accounts are created only by scripts/create-users.ps1
+enable_registration: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    database: synapse
+    host: synapse_db
+    port: 5432
+    cp_min: 5
+    cp_max: 10
+    # no password here: libpq takes it from the PGPASSWORD environment variable
+
+# Local demo only: do not talk to other Matrix servers
+federation_domain_whitelist: []
+trusted_key_servers: []

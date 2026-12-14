@@ -1,0 +1,65 @@
+# EncryptedChat demo stand: Synapse + PostgreSQL + Element Web.
+# Every port is bound to 127.0.0.1 only — nothing is reachable from the network.
+# Plain HTTP on purpose: lets you capture traffic in Wireshark (see docs/02-network.md).
+name: encryptedchat
+
+services:
+  synapse_db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Synapse requires C collation (https://element-hq.github.io/synapse/latest/postgres.html)
+      POSTGRES_INITDB_ARGS: --encoding=UTF-8 --lc-collate=C --lc-ctype=C
+      AUDIT_RO_PASSWORD: ${AUDIT_RO_PASSWORD:?set AUDIT_RO_PASSWORD in .env}
+    volumes:
+      - synapse_db:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U synapse -d synapse"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  synapse:
+    image: matrixdotorg/synapse:v1.167.0
+    # Generated config (secrets, signing key) lives in ./data/synapse and is git-ignored.
+    # synapse/override.yaml is committed and replaces whole top-level sections of it.
+    command:
+      - run
+      - --config-path
+      - /data/homeserver.yaml
+      - --config-path
+      - /config/override.yaml
+    environment:
+      # libpq reads the DB password from here, so it is never written into a config file
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./data/synapse:/data
+      - ./synapse/override.yaml:/config/override.yaml:ro
+    ports:
+      - "127.0.0.1:8008:8008"
+    depends_on:
+      synapse_db:
+        condition: service_healthy
+    # healthcheck is built into the image: curl http://localhost:8008/health
+    restart: unless-stopped
+
+  element:
+    image: vectorim/element-web:v1.12.36
+    volumes:
+      - ./element/config.json:/app/config.json:ro
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      synapse:
+        condition: service_healthy
+    # healthcheck is built into the image: wget http://localhost:80/config.json
+    restart: unless-stopped
+
+volumes:
+  synapse_db:
