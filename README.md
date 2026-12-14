@@ -112,7 +112,9 @@ docs/                     the experiments and their results
 
 ## Limits and honest notes
 
-- This is a **local demo**, not a production server: no TLS, no backups, one machine.
+- This is a **local demo**, not a production server: no TLS, no backups, one machine. Every port is bound
+  to `127.0.0.1` (PostgreSQL's port is open only for the audit tool). Do not change those bindings or put the
+  stand behind a tunnel: without TLS, anyone on the path gets login tokens (see Proof 2).
 - `e2ee-audit` reads Synapse's internal tables, which are not a stable API. It is checked against
   Synapse v1.167.0; another version may need its queries updated.
 - "Encrypted" in the audit means message bodies are stored only as Megolm ciphertext. It says nothing
