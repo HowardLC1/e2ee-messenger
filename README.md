@@ -1,0 +1,120 @@
+# EncryptedChat
+
+A private messenger on [Matrix](https://matrix.org) with end-to-end encryption, and a set of experiments
+that check that encryption **from the attacker's side**: the server admin reading the database, and
+someone recording the network traffic.
+
+![EncryptedChat: an encrypted room](docs/img/chat.png)
+
+The question this project answers with evidence, not with claims:
+
+> If I run the server, or I can see all the traffic, what can I actually read?
+
+| | Server admin (database) | Network eavesdropper (plain HTTP) |
+|---|---|---|
+| Text of messages in an encrypted room | **no** (0 matches) | **no** (0 matches) |
+| Text of messages in an unencrypted room | yes | yes |
+| Messages sent *before* encryption was turned on | yes | – |
+| Who talks to whom, when, room names, members | yes | yes |
+| Login tokens (take over the session) | – | **yes**, which is why HTTPS is still required |
+
+Details and exact commands: [Proof 1: database](docs/01-database.md) · [Proof 2: network](docs/02-network.md).
+
+## What is mine and what is not
+
+I did not write a messenger or any cryptography. Rolling your own crypto is the classic mistake in security,
+so the encryption is done by well-reviewed open-source software, used unmodified from official Docker images:
+
+| Component | Role | License |
+|---|---|---|
+| [Synapse](https://github.com/element-hq/synapse) v1.167.0 | Matrix server | AGPL-3.0-or-later |
+| [Element Web](https://github.com/element-hq/element-web) v1.12.36 | web app; does the Olm/Megolm encryption in the browser | AGPL-3.0-or-later or GPL-3.0-or-later |
+| [PostgreSQL](https://www.postgresql.org) 16.16 | Synapse's database | PostgreSQL License |
+
+What I built (MIT, see [LICENSE](LICENSE)):
+
+- **The stand** (`compose.yaml`, `synapse/`, `postgres/`, `scripts/`): one command brings up a closed server
+  on `127.0.0.1` only. Registration is off, federation is off, pinned versions, no secrets in git.
+  The scripts work around two Windows PowerShell 5.1 quirks that silently corrupted passwords
+  (a UTF-8 BOM on piped input, stripped quotes in native arguments).
+- **`e2ee-audit`** (`tools/e2ee-audit`): a Python tool that looks at the Synapse database the way its admin
+  would and reports, room by room, whether messages are stored encrypted or readable. 38 tests, including
+  live checks of its SQL against the real Synapse schema.
+- **A read-only database role** for the audit (`audit_ro`), so the tool *cannot* change anything even by mistake.
+- **The experiments** in [`docs/`](docs/), run on the stand and written down with their real output.
+- **The EncryptedChat look** (`element/`): a messenger-style dark theme, my own icon, and a fix for a
+  see-through dialog, added to the stock Element image through nginx without forking it.
+
+## Threat model
+
+**Protected:** the *content* of messages (and files) in encrypted rooms, against the server, its admin,
+anyone with a copy of its database, and anyone reading the network traffic. The decryption keys exist only
+on the users' devices.
+
+**Not protected:**
+
+- **Metadata.** The server knows who is in which room, who sent a message and when, room names and topics,
+  reactions, and IP addresses. Matrix E2EE does not hide these.
+- **Rooms without encryption,** and messages sent before encryption was turned on in a room.
+- **A compromised device.** Malware on a phone or laptop reads messages after they are decrypted.
+- **The connection itself.** This stand uses plain HTTP on purpose, to make the experiments clearer.
+  Without TLS an eavesdropper gets login tokens. A real deployment needs HTTPS.
+
+**Assumptions:** Element's and Synapse's code does what it says (it is open source and has been audited
+independently, but I did not audit it); users verify each other's devices.
+
+## Quick start
+
+Windows 10/11 with Docker Desktop running, PowerShell, Git, Python 3.11+ (for the audit tool).
+
+```powershell
+git clone <this repository> EncryptedChat
+cd EncryptedChat
+
+.\scripts\setup.ps1          # first run: creates .env with random passwords, starts the stand
+.\scripts\create-users.ps1   # creates the demo accounts alice and bob
+```
+
+Open **http://localhost:8080** and log in as `alice` or `bob`. The passwords are in `.env`
+(`ALICE_PASSWORD`, `BOB_PASSWORD`). Create a room (encryption is on by default) and send a message.
+
+Then look at it from the admin's side:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -e .\tools\e2ee-audit
+.\.venv\Scripts\e2ee-audit --show-sample 40
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | every room stores messages encrypted |
+| `1` | at least one room stores readable messages (each one is listed as a `WARNING`) |
+| `2` | the audit could not run (stand not started, wrong password, no rooms yet) |
+
+`--json` prints machine-readable output. Run the tests with
+`.\.venv\Scripts\python -m pip install -e ".\tools\e2ee-audit[test]"` and then `.\.venv\Scripts\python -m pytest tools\e2ee-audit`.
+
+To stop the stand: `docker compose down`. To delete everything, including messages and keys:
+`docker compose down -v` and remove the `data` folder.
+
+## Repository layout
+
+```
+compose.yaml              the stand: Synapse, PostgreSQL, Element Web (127.0.0.1 only)
+synapse/override.yaml     server settings: Postgres, no registration, no federation
+postgres/init/            creates the read-only audit_ro role
+element/                  Element config, theme, icon, nginx template
+scripts/                  setup.ps1, create-users.ps1
+tools/e2ee-audit/         the audit tool and its tests
+docs/                     the experiments and their results
+```
+
+## Limits and honest notes
+
+- This is a **local demo**, not a production server: no TLS, no backups, one machine.
+- `e2ee-audit` reads Synapse's internal tables, which are not a stable API. It is checked against
+  Synapse v1.167.0; another version may need its queries updated.
+- "Encrypted" in the audit means message bodies are stored only as Megolm ciphertext. It says nothing
+  about metadata, and the tool prints that next to every result.
+- The EncryptedChat theme depends on class names in Element v1.12.36 and needs re-checking after an upgrade.

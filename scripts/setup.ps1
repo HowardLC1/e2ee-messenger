@@ -2,6 +2,7 @@
 #   .\scripts\setup.ps1
 . "$PSScriptRoot\common.ps1"
 
+New-DotEnvIfMissing
 $null = Read-DotEnv
 
 if (-not (Test-Path 'data\synapse\homeserver.yaml')) {

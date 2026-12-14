@@ -5,6 +5,25 @@ Set-Location $RepoRoot
 
 $RequiredEnvKeys = 'POSTGRES_PASSWORD', 'AUDIT_RO_PASSWORD', 'ALICE_PASSWORD', 'BOB_PASSWORD'
 
+# First run: creates .env from .env.example with a fresh random password for every
+# placeholder (24 bytes from the OS CSPRNG, hex). Never touches an existing .env.
+function New-DotEnvIfMissing {
+    $path = Join-Path $RepoRoot '.env'
+    if (Test-Path $path) { return }
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $lines = foreach ($line in Get-Content (Join-Path $RepoRoot '.env.example')) {
+        if ($line -match '^([A-Z_][A-Z0-9_]*)=change-me$') {
+            $bytes = New-Object byte[] 24
+            $rng.GetBytes($bytes)
+            "$($Matches[1])=" + (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
+        } else { $line }
+    }
+    $rng.Dispose()
+    # ASCII, no BOM: docker compose reads this file too
+    [IO.File]::WriteAllLines($path, [string[]]$lines, [Text.Encoding]::ASCII)
+    Write-Host 'Created .env with random passwords (git-ignored; the demo logins are in it).'
+}
+
 # Parses .env (KEY=VALUE lines, # comments) and fails if a required key is missing or still a placeholder.
 function Read-DotEnv {
     $path = Join-Path $RepoRoot '.env'
