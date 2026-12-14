@@ -2,13 +2,13 @@
 
 A private messenger on [Matrix](https://matrix.org) with end-to-end encryption, and a set of experiments
 that check that encryption **from the attacker's side**: the server admin reading the database, and
-someone recording the network traffic.
+someone recording the network traffic, and someone who logs in with a stolen password.
 
 ![EncryptedChat: an encrypted room](docs/img/chat.png)
 
 The question this project answers with evidence, not with claims:
 
-> If I run the server, or I can see all the traffic, what can I actually read?
+> If I run the server, see all the traffic, or know your password, what can I actually read?
 
 | | Server admin (database) | Network eavesdropper (plain HTTP) |
 |---|---|---|
@@ -18,7 +18,14 @@ The question this project answers with evidence, not with claims:
 | Who talks to whom, when, room names, members | yes | yes |
 | Login tokens (take over the session) | – | **yes**, which is why HTTPS is still required |
 
-Details and exact commands: [Proof 1: database](docs/01-database.md) · [Proof 2: network](docs/02-network.md).
+And an attacker who logs in as bob with his password on a new device:
+
+| | Result |
+|---|---|
+| Messages sent before the attacker logged in | **cannot decrypt** (the server gives ciphertext, 0 keys) |
+| Messages sent after the attacker reset bob's identity | **readable**, unless alice heeds the "identity was reset" warning |
+
+Details and exact commands: [Proof 1: database](docs/01-database.md) · [Proof 2: network](docs/02-network.md) · [Proof 3: a new device](docs/03-devices.md).
 
 ## What is mine and what is not
 
@@ -57,11 +64,13 @@ on the users' devices.
   reactions, and IP addresses. Matrix E2EE does not hide these.
 - **Rooms without encryption,** and messages sent before encryption was turned on in a room.
 - **A compromised device.** Malware on a phone or laptop reads messages after they are decrypted.
+- **A stolen password, going forward.** It cannot unlock past messages, but it can join future ones if contacts
+  ignore the warning that the user's identity was reset ([Proof 3](docs/03-devices.md)).
 - **The connection itself.** This stand uses plain HTTP on purpose, to make the experiments clearer.
   Without TLS an eavesdropper gets login tokens. A real deployment needs HTTPS.
 
 **Assumptions:** Element's and Synapse's code does what it says (it is open source and has been audited
-independently, but I did not audit it); users verify each other's devices.
+independently, but I did not audit it); users verify each other and set up a recovery key (without one, losing every device means losing the history, see Proof 3).
 
 ## Quick start
 
