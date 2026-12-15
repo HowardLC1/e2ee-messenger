@@ -54,6 +54,15 @@ What I built (MIT, see [LICENSE](LICENSE)):
 - **The EncryptedChat look** (`element/`): a messenger-style dark theme, my own icon, and a fix for a
   see-through dialog, added to the stock Element image through nginx without forking it.
 
+## How E2EE works in Matrix
+
+- Every device has its own identity keys (Curve25519, Ed25519), generated on the device. The server stores only the public halves.
+- **Olm** (a Double Ratchet, like Signal) is a 1:1 encrypted channel between two devices. Here it is used to deliver room keys.
+- **Megolm** encrypts the room messages themselves. Each sender's session ratchets forward, so every message gets a fresh key (`m.megolm.v1.aes-sha2`: AES-256-CBC + HMAC-SHA-256).
+- The sender shares its Megolm session key with each recipient device over Olm. A new device gets no keys for earlier messages unless key backup is enabled: that is [Proof 3](docs/03-devices.md).
+- The server only stores and relays `m.room.encrypted` events: ciphertext plus a session id. This is what `e2ee-audit` counts.
+- Element Web does all of this in the browser, with the Rust crypto library (vodozemac) compiled to WebAssembly.
+
 ## Threat model
 
 **Protected:** the *content* of messages (and files) in encrypted rooms, against the server, its admin,
