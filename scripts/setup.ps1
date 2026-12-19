@@ -19,6 +19,12 @@ if (-not (Test-Path 'data\synapse\homeserver.yaml')) {
 Write-Host 'Starting containers and waiting until all are healthy ...'
 Invoke-Checked { docker compose up -d --wait } 'docker compose up'
 
+# Synapse has created its tables by now, so the audit role can be granted exactly the ones it needs.
+Write-Host 'Granting the audit role (audit_ro) read access to the audited tables only ...'
+Invoke-Checked {
+    docker compose exec -T synapse_db psql -q -U synapse -d synapse -f /etc/encryptedchat/audit-grants.sql
+} 'Applying postgres/audit-grants.sql'
+
 Write-Host ''
 Write-Host 'Ready:'
 Write-Host '  Element  http://localhost:8080'

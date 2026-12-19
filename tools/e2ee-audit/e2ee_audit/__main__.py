@@ -95,7 +95,7 @@ def run(args, connect) -> int:
     except psycopg.errors.InsufficientPrivilege as e:
         raise AuditError(
             f"{args.user} may not read the Synapse tables ({str(e).strip()}). "
-            "It needs the pg_read_all_data role, see postgres/init/01-audit-role.sh."
+            "Its grants are in postgres/audit-grants.sql; apply them with .\\scripts\\setup.ps1."
         ) from e
     finally:
         conn.close()

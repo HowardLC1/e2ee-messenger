@@ -16,7 +16,8 @@ Three rooms, created by `alice`:
 | `lobby` | through the API, no encryption | `plaintext: my locker code is 4721` |
 | `old chat` | through the API; one message, *then* encryption turned on | `sent before encryption was switched on` |
 
-The admin's tool is a read-only Postgres login, `audit_ro` (created by `postgres/init/01-audit-role.sh`).
+The admin's tool is a read-only Postgres login, `audit_ro` (created by `postgres/init/01-audit-role.sh`,
+allowed to read only the tables listed in `postgres/audit-grants.sql`; see section 5 for why).
 It cannot write anything: the stand's checks showed `INSERT`, `UPDATE`, `DELETE` and `CREATE TABLE` all rejected.
 
 ## 1. Look for the words directly
@@ -96,6 +97,41 @@ WARNING !xJcfhhqWnhBICt7cn_cVaHUFSmo9WBpNvjvmREKbCBc: encryption is off; 1 messa
 Exit code `1`, because two rooms store readable messages. The `old chat` row is the lesson worth remembering:
 **turning encryption on later does not encrypt the history**. Messages sent before stay readable on the server.
 
+## 5. Login tokens: a copy of the database opens every account
+
+Found on 2026-12-19, in a security review of this stand. Synapse keeps every access token in the
+`access_tokens` table **in plain text**, and at first `audit_ro` was given `pg_read_all_data`, which
+let this "read-only" role read them (values cut here; the full token was never printed):
+
+```
+     user_id      | device_id  | token_prefix | len | never_expires
+------------------+------------+--------------+-----+---------------
+ @alice:localhost | SPKNTTUBGA | syt_YWxp…    |  39 | t
+```
+
+One of them, sent to the API, is a full login as alice:
+
+```
+GET /_matrix/client/v3/account/whoami   (Authorization: Bearer <token read from the database>)
+{"user_id":"@alice:localhost","is_guest":false,"device_id":"SPKNTTUBGA"}
+```
+
+So anyone with a database copy (a leaked backup, a "read-only" analytics login) can act as any user:
+read the room list and metadata, send messages, join rooms. Like the network eavesdropper in
+[Proof 2](02-network.md), they still cannot decrypt past messages: the keys are not in the database.
+
+What changed on the stand:
+
+- **Least privilege.** `audit_ro` now reads only the five tables the audit and these proofs use
+  (`postgres/audit-grants.sql`, applied by `setup.ps1`). The same query now fails:
+  `ERROR: permission denied for table access_tokens`. Live tests check that it cannot read
+  `access_tokens`, `refresh_tokens`, `users`, `e2e_room_keys` or `device_inbox`.
+- **Tokens expire.** They never did (`never_expires = t`). With `session_lifetime: 24h` in
+  `synapse/override.yaml`, a new login's token stops working after 24 hours (measured: `24.00` hours left
+  right after login), and Element then asks for the password again, keeping the device and its keys.
+
+The real admin, who owns the server, still reads the tokens: that is inherent to Synapse, not to this setup.
+
 ## Conclusion
 
 | The admin can read | The admin cannot read |
@@ -103,5 +139,6 @@ Exit code `1`, because two rooms store readable messages. The `old chat` row is 
 | messages in rooms without encryption | the text of messages in encrypted rooms |
 | messages sent *before* encryption was turned on | |
 | who talks to whom, when, room names and members, IPs | |
+| login tokens, in plain text: enough to act as any user | |
 
 This matches the threat model in the README: content is protected from the server, metadata is not.

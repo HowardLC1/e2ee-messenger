@@ -40,7 +40,27 @@ def test_queries_run_against_real_schema(conn):
 
 
 def test_audit_role_cannot_write(conn):
+    # devices is a table the role may read, so this fails only because writing is not allowed
     with pytest.raises(psycopg.Error):
         with conn.cursor() as cur:
-            cur.execute("UPDATE users SET admin = 1")
+            cur.execute("UPDATE devices SET display_name = 'x'")
+    conn.rollback()
+
+
+def test_audit_role_reads_devices(conn):
+    # Proof 3 (docs/03-devices.md) reads the devices table as audit_ro
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM devices")
+        assert cur.fetchone()[0] >= 0
+
+
+# Synapse stores access tokens in plain text: reading one is enough to act as that user.
+# The audit role must not be able to read these, nor password hashes or key backups.
+@pytest.mark.parametrize(
+    "table", ["access_tokens", "refresh_tokens", "users", "e2e_room_keys", "device_inbox"]
+)
+def test_audit_role_cannot_read_secrets(conn, table):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT 1 FROM {table} LIMIT 1")
     conn.rollback()

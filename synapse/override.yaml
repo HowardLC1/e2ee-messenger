@@ -17,6 +17,12 @@ database:
     cp_max: 10
     # no password here: libpq takes it from the PGPASSWORD environment variable
 
+# Access tokens stop working 24 h after login. Synapse stores them in plain text and the stand
+# runs plain HTTP (Proof 2), so a leaked token must not stay a key to the account forever.
+# An expired token is a "soft logout": Element asks for the password again and keeps the
+# device and its encryption keys. Applies to logins made after this was set.
+session_lifetime: 24h
+
 # Local demo only: do not talk to other Matrix servers
 federation_domain_whitelist: []
 trusted_key_servers: []

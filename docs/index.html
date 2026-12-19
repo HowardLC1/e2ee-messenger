@@ -66,7 +66,7 @@
     <tr><td>Text of messages in an encrypted room</td><td class="no">no (0 matches)</td><td class="no">no (0 matches)</td></tr>
     <tr><td>Text of messages in an unencrypted room</td><td class="yes">yes</td><td class="yes">yes</td></tr>
     <tr><td>Who talks to whom, when, room names</td><td class="yes">yes</td><td class="yes">yes</td></tr>
-    <tr><td>Login tokens (take over the session)</td><td>–</td><td class="yes">yes, so HTTPS is still required</td></tr>
+    <tr><td>Login tokens (take over the session)</td><td class="yes">yes, stored in plain text</td><td class="yes">yes, so HTTPS is still required</td></tr>
   </table>
   <table>
     <tr><th>Attacker logs in as bob with his password, on a new device</th><th>Result</th></tr>
@@ -91,7 +91,7 @@
      used unmodified from official images (Synapse and Element Web, AGPL; PostgreSQL). My part:</p>
   <ul>
     <li>a closed, local-only deployment with a read-only database role for auditing;</li>
-    <li><code>e2ee-audit</code>, a Python tool (38 tests) that reports, room by room, what the server can read;</li>
+    <li><code>e2ee-audit</code>, a Python tool (44 tests) that reports, room by room, what the server can read;</li>
     <li>the three experiments and their write-ups, including what end-to-end encryption does <em>not</em> hide;</li>
     <li>the EncryptedChat look and icon, without forking Element.</li>
   </ul>

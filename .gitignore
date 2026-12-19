@@ -7,6 +7,8 @@ data/
 *.signing.key
 *.db
 *.sql
+# ...except the committed grants of the audit role (no data, no secrets)
+!postgres/audit-grants.sql
 *.dump
 *.pcap
 *.pcapng

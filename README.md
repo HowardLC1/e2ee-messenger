@@ -18,7 +18,7 @@ The question this project answers with evidence, not with claims:
 | Text of messages in an unencrypted room | yes | yes |
 | Messages sent *before* encryption was turned on | yes | – |
 | Who talks to whom, when, room names, members | yes | yes |
-| Login tokens (take over the session) | – | **yes**, which is why HTTPS is still required |
+| Login tokens (take over the session) | **yes**, Synapse stores them in plain text | **yes**, which is why HTTPS is still required |
 
 And an attacker who logs in as bob with his password on a new device:
 
@@ -47,9 +47,12 @@ What I built (MIT, see [LICENSE](LICENSE)):
   The scripts work around two Windows PowerShell 5.1 quirks that silently corrupted passwords
   (a UTF-8 BOM on piped input, stripped quotes in native arguments).
 - **`e2ee-audit`** (`tools/e2ee-audit`): a Python tool that looks at the Synapse database the way its admin
-  would and reports, room by room, whether messages are stored encrypted or readable. 38 tests, including
+  would and reports, room by room, whether messages are stored encrypted or readable. 44 tests, including
   live checks of its SQL against the real Synapse schema.
-- **A read-only database role** for the audit (`audit_ro`), so the tool *cannot* change anything even by mistake.
+- **A least-privilege database role** for the audit (`audit_ro`): it can only read the five tables the audit
+  needs, so the tool *cannot* change anything, and cannot read login tokens, which Synapse keeps in plain text
+  (a review found the first version could, see [Proof 1, section 5](docs/01-database.md)).
+- **Expiring logins:** access tokens stop working 24 hours after login instead of never.
 - **The experiments** in [`docs/`](docs/), run on the stand and written down with their real output.
 - **The EncryptedChat look** (`element/`): a messenger-style dark theme, my own icon, and a fix for a
   see-through dialog, added to the stock Element image through nginx without forking it.
@@ -136,7 +139,7 @@ To stop the stand: `docker compose down`. To delete everything, including messag
 ```
 compose.yaml              the stand: Synapse, PostgreSQL, Element Web (127.0.0.1 only)
 synapse/override.yaml     server settings: Postgres, no registration, no federation
-postgres/init/            creates the read-only audit_ro role
+postgres/                 init/ creates the audit_ro role; audit-grants.sql lists what it may read
 element/                  Element config, theme, icon, nginx template
 scripts/                  setup.ps1, create-users.ps1, share.ps1 (temporary public link)
 tools/e2ee-audit/         the audit tool and its tests

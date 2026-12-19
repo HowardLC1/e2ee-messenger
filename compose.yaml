@@ -17,6 +17,8 @@ services:
     volumes:
       - synapse_db:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      # Not in init/: it needs Synapse's tables, so scripts/setup.ps1 applies it after startup
+      - ./postgres/audit-grants.sql:/etc/encryptedchat/audit-grants.sql:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:

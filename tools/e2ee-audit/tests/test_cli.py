@@ -133,7 +133,9 @@ def test_missing_privilege_exits_2(fake_conn, capsys):
 
     code, _ = run([], NoGrant({}))
     assert code == 2
-    assert "pg_read_all_data" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    # Points at the fix: the grants are (re)applied by setup.ps1 from postgres/audit-grants.sql
+    assert "setup.ps1" in err and "audit-grants.sql" in err
 
 
 def test_unexpected_crash_exits_2_not_1(fake_conn, capsys):
