@@ -34,6 +34,13 @@ map $http_cf_connecting_ip $ec_client_ip {
     ""      $remote_addr;
 }
 
+# HSTS only means something over HTTPS (the tunnel); browsers ignore it on plain HTTP,
+# and an empty value makes nginx skip the header.
+map $ec_scheme $ec_hsts {
+    https   "max-age=31536000";
+    default "";
+}
+
 server {
     listen       ${ELEMENT_WEB_PORT};
     listen  [::]:${ELEMENT_WEB_PORT};
@@ -41,6 +48,26 @@ server {
 
     root   /usr/share/nginx/html;
     index  index.html;
+
+    # --- Security headers, on every response (also errors: "always") ---------------------
+    # nginx normally drops server-level add_header in any location that has its own;
+    # "merge" (nginx >= 1.29.3) keeps these and appends the location's.
+    add_header_inherit merge;
+    server_tokens off;   # "Server: nginx", without the version
+
+    # Element ships no inline scripts, so scripts may come only from this origin.
+    # 'wasm-unsafe-eval': the Olm/Megolm crypto runs as WebAssembly (it allows compiling wasm,
+    # not JavaScript eval). style 'unsafe-inline': Element sets inline styles; CSS cannot run code.
+    # connect-src 'self': the app talks only to this address (nginx proxies the Matrix API).
+    # frame-ancestors 'self': nobody can frame the app (clickjacking).
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+    add_header X-Frame-Options SAMEORIGIN always;            # frame-ancestors, for old browsers
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;           # same as Element's own <meta>
+    # Voice messages need the microphone, location sharing the position; calls are off (no camera).
+    add_header Permissions-Policy "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Strict-Transport-Security $ec_hsts always;
 
     location = /index.html {
         add_header Cache-Control "no-cache";

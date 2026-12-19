@@ -53,6 +53,10 @@ What I built (MIT, see [LICENSE](LICENSE)):
   needs, so the tool *cannot* change anything, and cannot read login tokens, which Synapse keeps in plain text
   (a review found the first version could, see [Proof 1, section 5](docs/01-database.md)).
 - **Expiring logins:** access tokens stop working 24 hours after login instead of never.
+- **Security headers** on every response (`element/nginx.conf.template`): a strict Content Security Policy
+  (scripts only from this origin, no inline scripts, no framing by other sites), `nosniff`,
+  `Referrer-Policy: no-referrer`, a Permissions Policy, HSTS when shared over HTTPS, and no nginx version.
+  Checked in a browser: login, the WebAssembly crypto and sending an encrypted message all work under it.
 - **The experiments** in [`docs/`](docs/), run on the stand and written down with their real output.
 - **The EncryptedChat look** (`element/`): a messenger-style dark theme, my own icon, and a fix for a
   see-through dialog, added to the stock Element image through nginx without forking it.
