@@ -57,6 +57,10 @@ What I built (MIT, see [LICENSE](LICENSE)):
   (scripts only from this origin, no inline scripts, no framing by other sites), `nosniff`,
   `Referrer-Policy: no-referrer`, a Permissions Policy, HSTS when shared over HTTPS, and no nginx version.
   Checked in a browser: login, the WebAssembly crypto and sending an encrypted message all work under it.
+- **Hardened containers** (`compose.yaml`, after the CIS Docker Benchmark): two networks, so the web app and
+  the tunnel cannot reach PostgreSQL; every container without Linux capabilities it does not need (no raw
+  sockets), with `no-new-privileges` and process and memory limits; a read-only filesystem for the two that
+  face visitors; images pinned by digest.
 - **The experiments** in [`docs/`](docs/), run on the stand and written down with their real output.
 - **The EncryptedChat look** (`element/`): a messenger-style dark theme, my own icon, and a fix for a
   see-through dialog, added to the stock Element image through nginx without forking it.

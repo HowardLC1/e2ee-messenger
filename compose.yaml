@@ -3,10 +3,34 @@
 # Plain HTTP on purpose: lets you capture traffic in Wireshark (see docs/02-network.md).
 # No fixed project name: Compose derives it from the folder, so each copy of the repository
 # gets its own database volume and can never pick up another copy's data and passwords.
+#
+# Hardening (CIS Docker Benchmark, section 5), checked on the running stand:
+#  - two networks: only Synapse can reach PostgreSQL; the web app and the tunnel cannot;
+#  - every container: no-new-privileges, all Linux capabilities dropped except the few its
+#    entrypoint needs, a process limit and a memory limit;
+#  - the two containers that face visitors (Element's nginx, the tunnel) also get a read-only
+#    filesystem, so a compromised process cannot change what the next visitor is served;
+#  - images pinned by digest as well as tag: a tag can be moved to other content, a digest cannot.
+
+# Shared by every service.
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+# PostgreSQL and Synapse start as root, fix ownership of their data and switch to their own user
+# (gosu). Only those steps' capabilities are kept; NET_RAW, MKNOD, SYS_CHROOT, KILL and the
+# rest are gone.
+x-root-entrypoint-caps: &root-entrypoint-caps [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
 
 services:
   synapse_db:
-    image: postgres:16.16-alpine
+    <<: *hardened
+    image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    cap_add: *root-entrypoint-caps
+    pids_limit: 200
+    mem_limit: 512m
+    networks: [db]
     environment:
       POSTGRES_USER: synapse
       POSTGRES_DB: synapse
@@ -26,10 +50,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    restart: unless-stopped
 
   synapse:
-    image: matrixdotorg/synapse:v1.167.0
+    <<: *hardened
+    image: matrixdotorg/synapse:v1.167.0@sha256:f71842bcef5d2b5e233944500f60ac1e11220425dccb125f8e1212ec25e3138a
+    cap_add: *root-entrypoint-caps
+    pids_limit: 200
+    mem_limit: 1g
+    networks: [db, web]
     # Generated config (secrets, signing key) lives in ./data/synapse and is git-ignored.
     # synapse/override.yaml is committed and replaces whole top-level sections of it.
     command:
@@ -50,10 +78,18 @@ services:
       synapse_db:
         condition: service_healthy
     # healthcheck is built into the image: curl http://localhost:8008/health
-    restart: unless-stopped
 
   element:
-    image: vectorim/element-web:v1.12.36
+    <<: *hardened
+    image: vectorim/element-web:v1.12.36@sha256:8812792403c7b9f94c0cd433bd2eb8dd9f1eb8a7908261aece71c1d5e2540561
+    # Runs as the unprivileged nginx user (uid 101), so it needs no capabilities at all.
+    pids_limit: 100
+    mem_limit: 128m
+    networks: [web]
+    read_only: true
+    tmpfs:
+      - /tmp                                        # nginx pid and buffers, the served config.json
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755 # nginx config rendered from the template at start
     volumes:
       - ./element/config.json:/app/config.json:ro
       # Branding without forking Element: our stylesheet, icons and an nginx template that wires them in
@@ -65,19 +101,29 @@ services:
       synapse:
         condition: service_healthy
     # healthcheck is built into the image: wget http://localhost:80/config.json
-    restart: unless-stopped
 
   # Optional, off by default. Shares the app over a temporary HTTPS address
   # (https://<random>.trycloudflare.com) without an account, a domain or opening ports.
   # Start/stop with scripts\share.ps1. Only Element's nginx is exposed: the app and the
   # client API. PostgreSQL, Synapse's own port and its admin API are not reachable.
   tunnel:
-    image: cloudflare/cloudflared:2026.12.0
+    <<: *hardened
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    # Runs as an unprivileged user (65532) and writes nothing.
+    pids_limit: 50
+    mem_limit: 128m
+    networks: [web]
+    read_only: true
+    restart: "no"
     profiles: ["tunnel"]
     command: tunnel --no-autoupdate --url http://element:80
     depends_on:
       element:
         condition: service_healthy
+
+networks:
+  db: {}    # synapse_db <-> synapse
+  web: {}   # synapse <-> element <-> tunnel
 
 volumes:
   synapse_db:
