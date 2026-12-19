@@ -27,7 +27,15 @@ And an attacker who logs in as bob with his password on a new device:
 | Messages sent before the attacker logged in | **cannot decrypt** (the server gives ciphertext, 0 keys) |
 | Messages sent after the attacker reset bob's identity | **readable**, unless alice heeds the "identity was reset" warning |
 
-Details and exact commands: [Proof 1: database](docs/01-database.md) · [Proof 2: network](docs/02-network.md) · [Proof 3: a new device](docs/03-devices.md).
+And someone holding alice's login token (the server admin reads them from the database), sending as alice:
+
+| | What bob's Element shows |
+|---|---|
+| Her encrypted message with one bit changed | **rejected**, "Unable to decrypt" (invalid signature) |
+| The same encrypted message sent again | **shown again, with no warning** (replay is not detected) |
+| An unencrypted message in the encrypted room | shown, with only a small red "Not encrypted" icon |
+
+Details and exact commands: [Proof 1: database](docs/01-database.md) · [Proof 2: network](docs/02-network.md) · [Proof 3: a new device](docs/03-devices.md) · [Proof 4: forged and replayed messages](docs/04-tamper-replay.md).
 
 ## What is mine and what is not
 
@@ -48,7 +56,7 @@ What I built (MIT, see [LICENSE](LICENSE)):
   (a UTF-8 BOM on piped input, stripped quotes in native arguments).
 - **`e2ee-audit`** (`tools/e2ee-audit`): a Python tool that looks at the Synapse database the way its admin
   would and reports, room by room, whether messages are stored encrypted or readable, and with `--identity`
-  spots identity resets like the one in Proof 3. 63 tests, including
+  spots identity resets like the one in Proof 3. 69 tests, including
   live checks of its SQL against the real Synapse schema.
 - **A least-privilege database role** for the audit (`audit_ro`): it can only read the tables the audit
   needs, so the tool *cannot* change anything, and cannot read login tokens, which Synapse keeps in plain text
@@ -87,6 +95,10 @@ is encrypted with that key).
 - **Metadata.** The server knows who is in which room, who sent a message and when, room names and topics,
   reactions, and IP addresses. Matrix E2EE does not hide these.
 - **Rooms without encryption,** and messages sent before encryption was turned on in a room.
+- **Replayed and unencrypted messages from a stolen token.** Megolm stops a changed message, but Element v1.12.36
+  shows a re-sent copy of an old one as new, although the specification asks clients to reject it, and shows an
+  unencrypted message in an encrypted room with only a small icon ([Proof 4](docs/04-tamper-replay.md)).
+  `e2ee-audit` flags the unencrypted ones.
 - **A compromised device.** Malware on a phone or laptop reads messages after they are decrypted, and the keys
   stored on the device open its whole history, not only new messages (see *Forward secrecy* below).
 - **A stolen password, going forward.** It cannot unlock past messages, but it can join future ones if contacts

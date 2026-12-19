@@ -69,7 +69,15 @@ def _explain(r: RoomReport) -> str:
     if r.algorithm is None:
         return f"encryption is off; {_messages(r.plaintext)} readable by the server admin"
     if r.status is Status.MIXED:
-        return f"encrypted now, but readable from before encryption: {_messages(r.plaintext)}"
+        before = r.plaintext - r.plaintext_after_encryption
+        parts = []
+        if before:
+            parts.append(f"readable from before encryption: {_messages(before)}")
+        if r.plaintext_after_encryption:
+            parts.append(
+                f"sent unencrypted after encryption was turned on: {_messages(r.plaintext_after_encryption)}"
+            )
+        return "encrypted now, but " + "; ".join(parts)
     return f"unknown encryption algorithm {r.algorithm!r}"
 
 
@@ -162,6 +170,7 @@ def format_json(reports: list[RoomReport]) -> str:
                     "algorithm": r.algorithm,
                     "encrypted_events": r.encrypted,
                     "plaintext_events": r.plaintext,
+                    "plaintext_after_encryption": r.plaintext_after_encryption,
                     "warning": r.warning,
                     "plaintext_sample": r.plaintext_sample,
                     "ciphertext_sample": r.ciphertext_sample,

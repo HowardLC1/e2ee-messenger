@@ -75,3 +75,21 @@ def test_identity_queries_run_against_real_schema(conn):
         assert user_id.startswith("@") and device_id
     for user_id, device_id, key_id in data.signatures:
         assert user_id.startswith("@") and key_id.startswith("ed25519:")
+
+
+def test_late_plaintext_query_runs_against_real_schema(conn):
+    for room_id, n in db.fetch_all(conn, sample_chars=None).late_plaintext:
+        assert room_id.startswith("!") and n > 0
+
+
+def test_rooms_everyone_left_still_count_as_encrypted(conn):
+    # When the last local user leaves (or is deactivated), Synapse drops the room's current state.
+    # The encryption event itself stays in `events`, so the room must not be reported as unencrypted.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT room_id FROM events WHERE type = 'm.room.encryption' AND state_key = ''"
+            " AND rejection_reason IS NULL"
+        )
+        expected = {row[0] for row in cur.fetchall()}
+    found = {room_id for room_id, algorithm in db.fetch_all(conn, sample_chars=None).encryption if algorithm}
+    assert expected <= found

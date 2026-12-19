@@ -64,6 +64,7 @@ def test_json_is_machine_readable():
         "algorithm": None,
         "encrypted_events": 0,
         "plaintext_events": 2,
+        "plaintext_after_encryption": 0,
         "warning": True,
         "plaintext_sample": None,
         "ciphertext_sample": None,
@@ -153,3 +154,28 @@ def test_identity_json_is_machine_readable():
     }
     assert data["summary"] == {"users": 2, "warnings": 1}
     assert "cannot tell" in data["scope"]
+
+
+def mixed(total, late):
+    return build_report(
+        rooms=[], encryption=[("!m:localhost", MEGOLM)],
+        counts=[("!m:localhost", "m.room.message", total)], late_plaintext=[("!m:localhost", late)],
+    )
+
+
+def test_warning_tells_plaintext_sent_after_encryption_apart():
+    text = format_table(mixed(total=1, late=1))
+    [warning] = [line for line in text.splitlines() if line.startswith("WARNING")]
+    assert "sent unencrypted after encryption was turned on: 1 message" in warning
+    assert "from before" not in warning
+
+
+def test_warning_with_plaintext_from_before_and_after():
+    [warning] = [line for line in format_table(mixed(total=3, late=1)).splitlines() if line.startswith("WARNING")]
+    assert "from before encryption: 2 messages" in warning
+    assert "after encryption was turned on: 1 message" in warning
+
+
+def test_json_reports_plaintext_after_encryption():
+    [room] = json.loads(format_json(mixed(total=3, late=1)))["rooms"]
+    assert room["plaintext_events"] == 3 and room["plaintext_after_encryption"] == 1

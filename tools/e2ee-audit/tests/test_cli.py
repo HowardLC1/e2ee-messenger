@@ -11,9 +11,10 @@ ROOM = "!r:localhost"
 def encrypted_db():
     return {
         "FROM room_stats_state": [(ROOM, "general")],
-        "FROM current_state_events": [(ROOM, "m.megolm.v1.aes-sha2")],
-        "GROUP BY": [(ROOM, "m.room.encrypted", 4)],
-        "DISTINCT ON": [(ROOM, "m.room.encrypted", "AwgAEpAB")],
+        "AS latest_encryption": [(ROOM, "m.megolm.v1.aes-sha2")],
+        "GROUP BY e.room_id, e.type": [(ROOM, "m.room.encrypted", 4)],
+        "AS encrypted_since": [],
+        "DISTINCT ON (room_id, type)": [(ROOM, "m.room.encrypted", "AwgAEpAB")],
     }
 
 
@@ -45,7 +46,7 @@ def test_all_encrypted_exits_0_and_closes_connection(fake_conn, capsys):
 
 
 def test_plaintext_room_exits_1(fake_conn, capsys):
-    db = encrypted_db() | {"FROM current_state_events": [], "GROUP BY": [(ROOM, "m.room.message", 1)]}
+    db = encrypted_db() | {"AS latest_encryption": [], "GROUP BY e.room_id, e.type": [(ROOM, "m.room.message", 1)]}
     code, _ = run([], fake_conn(db))
     assert code == 1
     assert "WARNING" in capsys.readouterr().out
@@ -60,7 +61,7 @@ def test_json_flag(fake_conn, capsys):
 def test_show_sample_passes_length(fake_conn, capsys):
     conn = fake_conn(encrypted_db())
     run(["--show-sample", "5"], conn)
-    sample_sql = [params for sql, params in conn.executed if "DISTINCT ON" in sql]
+    sample_sql = [params for sql, params in conn.executed if "DISTINCT ON (room_id, type)" in sql]
     assert sample_sql and 5 in sample_sql[0]
     assert "AwgAEpAB" in capsys.readouterr().out
 

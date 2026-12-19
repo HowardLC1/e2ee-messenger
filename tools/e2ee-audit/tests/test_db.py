@@ -6,9 +6,10 @@ ROOM = "!r:localhost"
 def answers(**over):
     base = {
         "FROM room_stats_state": [(ROOM, "general")],
-        "FROM current_state_events": [(ROOM, "m.megolm.v1.aes-sha2")],
-        "GROUP BY": [(ROOM, "m.room.encrypted", 4)],
-        "DISTINCT ON": [(ROOM, "m.room.encrypted", "AwgAEpAB")],
+        "AS latest_encryption": [(ROOM, "m.megolm.v1.aes-sha2")],
+        "GROUP BY e.room_id, e.type": [(ROOM, "m.room.encrypted", 4)],
+        "AS encrypted_since": [],
+        "DISTINCT ON (room_id, type)": [(ROOM, "m.room.encrypted", "AwgAEpAB")],
     }
     base.update(over)
     return base
@@ -33,12 +34,13 @@ def test_fetch_all_returns_rows_for_report(fake_conn):
     assert data.encryption == [(ROOM, "m.megolm.v1.aes-sha2")]
     assert data.counts == [(ROOM, "m.room.encrypted", 4)]
     assert data.samples == []
+    assert data.late_plaintext == []
 
 
 def test_samples_are_queried_only_when_requested(fake_conn):
     conn = fake_conn(answers())
     db.fetch_all(conn, sample_chars=None)
-    assert not any("DISTINCT ON" in sql for sql, _ in conn.executed)
+    assert not any("DISTINCT ON (room_id, type)" in sql for sql, _ in conn.executed)
 
     conn = fake_conn(answers())
     data = db.fetch_all(conn, sample_chars=8)

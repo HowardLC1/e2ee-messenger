@@ -121,7 +121,7 @@ def run(args, connect) -> int:
         print(format_identity_json(users) if args.json else format_identity_table(users))
         return 1 if any(u.warning for u in users) else 0
 
-    reports = build_report(data.rooms, data.encryption, data.counts, data.samples)
+    reports = build_report(data.rooms, data.encryption, data.counts, data.samples, data.late_plaintext)
     if not reports:
         # An empty result proves nothing, so it must not look like "all encrypted".
         raise AuditError(

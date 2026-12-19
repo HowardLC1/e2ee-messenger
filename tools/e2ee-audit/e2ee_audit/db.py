@@ -12,12 +12,16 @@ EVENT_TYPES = [PLAINTEXT_TYPE, ENCRYPTED_TYPE]
 
 ROOMS_SQL = "SELECT room_id, name FROM room_stats_state"
 
-# The room's *current* encryption setting and the algorithm named in it.
+# The room's latest accepted encryption setting and the algorithm named in it. Read from `events`,
+# not `current_state_events`: Synapse drops a room's current state once its last local user leaves
+# (or is deactivated), and the room would then look unencrypted although its messages are not.
 ENCRYPTION_SQL = """
-SELECT c.room_id, j.json::jsonb -> 'content' ->> 'algorithm'
-FROM current_state_events c
-JOIN event_json j ON j.event_id = c.event_id
-WHERE c.type = %s AND c.state_key = %s
+SELECT latest_encryption.room_id, j.json::jsonb -> 'content' ->> 'algorithm'
+FROM (SELECT DISTINCT ON (room_id) room_id, event_id
+      FROM events
+      WHERE type = %s AND state_key = %s AND rejection_reason IS NULL AND NOT outlier
+      ORDER BY room_id, stream_ordering DESC) AS latest_encryption
+JOIN event_json j ON j.event_id = latest_encryption.event_id
 """
 
 # Messages are counted as readable only while their body is still stored: after a redaction
@@ -29,6 +33,20 @@ JOIN event_json j ON j.event_id = e.event_id
 WHERE e.type = ANY(%s)
   AND (e.type <> %s OR j.json::jsonb -> 'content' ? 'body')
 GROUP BY e.room_id, e.type
+"""
+
+# Readable messages sent *after* the room's encryption was turned on (by stream position): from a
+# client that did not encrypt, or from someone holding a user's access token (Proof 4).
+# Counted like COUNTS_SQL, so these are a subset of its plaintext count.
+LATE_PLAINTEXT_SQL = """
+SELECT e.room_id, count(*)
+FROM events e
+JOIN event_json j ON j.event_id = e.event_id
+JOIN (SELECT room_id, min(stream_ordering) AS encrypted_since
+      FROM events WHERE type = %s GROUP BY room_id) enc
+  ON enc.room_id = e.room_id AND e.stream_ordering > enc.encrypted_since
+WHERE e.type = %s AND j.json::jsonb -> 'content' ? 'body'
+GROUP BY e.room_id
 """
 
 # Latest event of each type per room: the readable body, or the Megolm ciphertext, cut to N chars.
@@ -51,6 +69,7 @@ class AuditData:
     encryption: list
     counts: list
     samples: list
+    late_plaintext: list
 
 
 def _query(conn, sql, params=None) -> list:
@@ -105,4 +124,5 @@ def fetch_all(conn, sample_chars: int | None) -> AuditData:
             if sample_chars
             else []
         ),
+        late_plaintext=_query(conn, LATE_PLAINTEXT_SQL, ("m.room.encryption", PLAINTEXT_TYPE)),
     )

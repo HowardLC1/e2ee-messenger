@@ -74,11 +74,12 @@
     <tr><td>Messages sent after the attacker reset bob's identity</td><td class="yes">readable, unless alice heeds the “identity was reset” warning</td></tr>
   </table>
 
-  <h2>The three proofs</h2>
+  <h2>The four proofs</h2>
   <div class="cards">
     <div class="card"><h3>1. The server admin</h3><p>Searching the Synapse database for the words of an encrypted message finds nothing. Unencrypted rooms are readable.</p><a href="01-database.html">Read proof 1 →</a></div>
     <div class="card"><h3>2. The eavesdropper</h3><p>A full traffic capture contains ciphertext only, but on plain HTTP it also leaks login tokens.</p><a href="02-network.html">Read proof 2 →</a></div>
     <div class="card"><h3>3. The stolen password</h3><p>A new device cannot unlock past messages; it can join future ones if contacts ignore the warning.</p><a href="03-devices.html">Read proof 3 →</a></div>
+    <div class="card"><h3>4. The stolen token</h3><p>A forged message is rejected. A replayed one is shown again with no warning; an unencrypted one gets only a small icon.</p><a href="04-tamper-replay.html">Read proof 4 →</a></div>
   </div>
 
   <div class="grid2" style="margin-top:20px">
@@ -91,8 +92,8 @@
      used unmodified from official images (Synapse and Element Web, AGPL; PostgreSQL). My part:</p>
   <ul>
     <li>a closed, local-only deployment with a read-only database role for auditing;</li>
-    <li><code>e2ee-audit</code>, a Python tool (63 tests) that reports, room by room, what the server can read, and spots identity resets;</li>
-    <li>the three experiments and their write-ups, including what end-to-end encryption does <em>not</em> hide;</li>
+    <li><code>e2ee-audit</code>, a Python tool (69 tests) that reports, room by room, what the server can read, and spots identity resets;</li>
+    <li>the four experiments and their write-ups, including what end-to-end encryption does <em>not</em> hide;</li>
     <li>the EncryptedChat look and icon, without forking Element.</li>
   </ul>
 
@@ -100,7 +101,8 @@
   <p>Protected: the content of messages already sent in encrypted rooms, from the server and from anyone on the network.
      Not protected: metadata (who, with whom, when, room names), rooms where encryption is off, a compromised device
      (its stored keys open the whole history), a stolen password or a malicious server admin going forward if contacts
-     ignore the "identity was reset" warning, and the connection itself without HTTPS. Forward secrecy in Matrix is per
+     ignore the "identity was reset" warning, replayed or unencrypted messages sent with a stolen login token,
+     and the connection itself without HTTPS. Forward secrecy in Matrix is per
      Megolm session (a week or 100 messages), not per message as in Signal.</p>
 
   <footer>

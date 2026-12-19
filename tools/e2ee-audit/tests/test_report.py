@@ -82,3 +82,15 @@ def test_warnings_are_listed_first_then_by_room_id():
         counts=[],
     )
     assert [r.room_id for r in reports] == ["!b:localhost", "!a:localhost", "!c:localhost"]
+
+
+def test_plaintext_sent_after_encryption_is_counted_separately():
+    # Proof 4: someone with a user's token sends an unencrypted message into an encrypted room.
+    [r] = build_report(
+        rooms=[(ROOM, "x")],
+        encryption=[(ROOM, MEGOLM)],
+        counts=[(ROOM, "m.room.message", 3), (ROOM, "m.room.encrypted", 2)],
+        late_plaintext=[(ROOM, 1)],
+    )
+    assert r.status is Status.MIXED
+    assert r.plaintext == 3 and r.plaintext_after_encryption == 1
