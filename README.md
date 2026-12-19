@@ -76,20 +76,40 @@ What I built (MIT, see [LICENSE](LICENSE)):
 
 ## Threat model
 
-**Protected:** the *content* of messages (and files) in encrypted rooms, against the server, its admin,
-anyone with a copy of its database, and anyone reading the network traffic. The decryption keys exist only
-on the users' devices.
+**Protected:** the *content* of messages (and files) in encrypted rooms that were already sent, against the
+server, its admin, anyone with a copy of its database, and anyone reading the network traffic. The decryption
+keys exist only on the users' devices (and, if a user sets up a recovery key, in a backup on the server that
+is encrypted with that key).
 
 **Not protected:**
 
 - **Metadata.** The server knows who is in which room, who sent a message and when, room names and topics,
   reactions, and IP addresses. Matrix E2EE does not hide these.
 - **Rooms without encryption,** and messages sent before encryption was turned on in a room.
-- **A compromised device.** Malware on a phone or laptop reads messages after they are decrypted.
+- **A compromised device.** Malware on a phone or laptop reads messages after they are decrypted, and the keys
+  stored on the device open its whole history, not only new messages (see *Forward secrecy* below).
 - **A stolen password, going forward.** It cannot unlock past messages, but it can join future ones if contacts
   ignore the warning that the user's identity was reset ([Proof 3](docs/03-devices.md)).
+- **A malicious server admin, going forward.** The admin needs no password: Synapse's admin API can log in as any
+  user (`POST /_synapse/admin/v1/users/<user>/login`) or set a new password, and the admin can then do what the
+  attacker in Proof 3 did. Past messages stay unreadable, and contacts see the same "identity was reset" warning,
+  which is the only defence. On this stand the admin API answers only on `127.0.0.1:8008` and is not reachable
+  through the app or the tunnel; the attack was not run here, since the stand has no admin account.
+  The admin also reads every login token in the database ([Proof 1, section 5](docs/01-database.md)).
 - **The connection itself.** This stand uses plain HTTP on purpose, to make the experiments clearer.
-  Without TLS an eavesdropper gets login tokens. A real deployment needs HTTPS.
+  Without TLS an eavesdropper gets login tokens. A real deployment needs HTTPS. When the stand is shared through
+  the Cloudflare tunnel, HTTPS ends at Cloudflare: Cloudflare sees what the plain-HTTP eavesdropper sees
+  (passwords at login, tokens, metadata), but not the text of encrypted messages.
+
+**Forward secrecy, and its limits.** Element encrypts room messages with Megolm, not with the per-message
+Double Ratchet of Signal (Matrix uses that design, Olm, only to deliver Megolm keys between devices). A Megolm
+session is a one-way hash ratchet: whoever holds it from message *N* reads *N* and everything after, but nothing
+before. There is no Diffie-Hellman step inside a session, so a leaked session key keeps working until the
+session is replaced: when someone leaves the room or removes a device, and otherwise after a week or 100 messages
+(the defaults; the rooms on this stand set no other values). And recipients keep the keys they received so that
+they can scroll back, which is why a stolen device, or a stolen recovery key together with the server's backup,
+reveals the history. Signal-style per-message forward secrecy would make the history unreadable after the fact,
+including to its owner on a new device.
 
 **Assumptions:** Element's and Synapse's code does what it says (it is open source and has been audited
 independently, but I did not audit it); users verify each other and set up a recovery key (without one, losing every device means losing the history, see Proof 3).
@@ -134,7 +154,9 @@ python -m venv .venv
 ```
 
 This uses a free Cloudflare quick tunnel: no account, no domain, no open ports on your router. The link is HTTPS,
-so login tokens are not exposed the way they are on plain HTTP (Proof 2). It works only while this computer is on,
+so login tokens are not exposed to the network the way they are on plain HTTP (Proof 2). HTTPS ends at Cloudflare,
+though: Cloudflare itself can see passwords at login, tokens and metadata, but still not the text of encrypted
+messages, which the browser encrypts before sending. It works only while this computer is on,
 and the address changes every time. Only the app and the Matrix client API go through it: PostgreSQL and Synapse's
 admin API stay unreachable, and registration is still closed. Hand out a demo login only to people you trust,
 and stop sharing afterwards.

@@ -97,9 +97,11 @@
   </ul>
 
   <h2>Threat model, in one paragraph</h2>
-  <p>Protected: the content of messages in encrypted rooms, from the server and from anyone on the network.
-     Not protected: metadata (who, with whom, when, room names), rooms where encryption is off, a compromised device,
-     a stolen password going forward if contacts ignore warnings, and the connection itself without HTTPS.</p>
+  <p>Protected: the content of messages already sent in encrypted rooms, from the server and from anyone on the network.
+     Not protected: metadata (who, with whom, when, room names), rooms where encryption is off, a compromised device
+     (its stored keys open the whole history), a stolen password or a malicious server admin going forward if contacts
+     ignore the "identity was reset" warning, and the connection itself without HTTPS. Forward secrecy in Matrix is per
+     Megolm session (a week or 100 messages), not per message as in Signal.</p>
 
   <footer>
     MIT-licensed code · <a href="https://github.com/HowardLC1/e2ee-messenger">github.com/HowardLC1/e2ee-messenger</a><br>
