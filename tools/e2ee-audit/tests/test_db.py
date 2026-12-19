@@ -43,3 +43,26 @@ def test_samples_are_queried_only_when_requested(fake_conn):
     conn = fake_conn(answers())
     data = db.fetch_all(conn, sample_chars=8)
     assert data.samples == [(ROOM, "m.room.encrypted", "AwgAEpAB")]
+
+
+BOB = "@bob:localhost"
+IDENTITY = {
+    "FROM e2e_cross_signing_keys": [(BOB, "master", 5, "ed25519:m")],
+    "FROM devices": [(BOB, "PHONE", "Chrome", 1)],
+    "FROM e2e_cross_signing_signatures": [(BOB, "PHONE", "ed25519:s")],
+}
+
+
+def test_fetch_identity_returns_rows_for_identity_report(fake_conn):
+    data = db.fetch_identity(fake_conn(IDENTITY))
+    assert data.keys == [(BOB, "master", 5, "ed25519:m")]
+    assert data.devices == [(BOB, "PHONE", "Chrome", 1)]
+    assert data.signatures == [(BOB, "PHONE", "ed25519:s")]
+
+
+def test_identity_key_types_are_parameters_not_inside_sql(fake_conn):
+    conn = fake_conn(IDENTITY)
+    db.fetch_identity(conn)
+    for sql, _ in conn.executed:
+        assert "self_signing" not in sql and "'master'" not in sql
+    assert any(params and ["master", "self_signing"] in params for _, params in conn.executed)

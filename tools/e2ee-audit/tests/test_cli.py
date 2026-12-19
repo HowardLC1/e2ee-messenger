@@ -164,3 +164,49 @@ def test_unreadable_env_file_exits_2(monkeypatch, tmp_path, capsys):
     code, _ = run(["--env-file", str(env_file)])
     assert code == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+BOB = "@bob:localhost"
+
+
+def identity_db(resets=False):
+    keys = [(BOB, "master", 5, "ed25519:m1"), (BOB, "self_signing", 6, "ed25519:s1")]
+    if resets:
+        keys += [(BOB, "master", 11, "ed25519:m2"), (BOB, "self_signing", 12, "ed25519:s2")]
+    return {
+        "FROM e2e_cross_signing_keys": keys,
+        "FROM devices": [(BOB, "PHONE", "Chrome", 1)],
+        "FROM e2e_cross_signing_signatures": [(BOB, "PHONE", "ed25519:s1")],
+    }
+
+
+def test_identity_clean_exits_0_and_runs_no_room_queries(fake_conn, capsys):
+    # The fake connection fails on any query it has no answer for, so room queries would exit 2.
+    code, _ = run(["--identity"], fake_conn(identity_db()))
+    assert code == 0
+    assert BOB in capsys.readouterr().out
+
+
+def test_identity_reset_exits_1(fake_conn, capsys):
+    code, _ = run(["--identity"], fake_conn(identity_db(resets=True)))
+    assert code == 1
+    assert "identity reset" in capsys.readouterr().out
+
+
+def test_identity_json(fake_conn, capsys):
+    code, _ = run(["--identity", "--json"], fake_conn(identity_db(resets=True)))
+    assert code == 1
+    assert json.loads(capsys.readouterr().out)["summary"]["warnings"] == 1
+
+
+def test_identity_with_nothing_to_audit_exits_2(fake_conn, capsys):
+    empty = {k: [] for k in identity_db()}
+    code, _ = run(["--identity"], fake_conn(empty))
+    assert code == 2
+    assert "nothing to audit" in capsys.readouterr().err
+
+
+def test_identity_and_show_sample_do_not_mix():
+    with pytest.raises(SystemExit) as e:
+        main(["--identity", "--show-sample"])
+    assert e.value.code == 2

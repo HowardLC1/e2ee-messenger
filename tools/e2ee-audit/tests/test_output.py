@@ -95,3 +95,61 @@ def test_verdict_states_its_scope():
 def test_singular_message():
     reports = build_report(rooms=[], encryption=[], counts=[("!r:localhost", "m.room.message", 1)])
     assert "1 message readable" in format_table(reports)
+
+
+from e2ee_audit.identity import build_identity_report
+from e2ee_audit.output import format_identity_json, format_identity_table
+
+BOB = "@bob:localhost"
+ALICE = "@alice:localhost"
+
+
+def identities(bob_phone_name="Chrome"):
+    return build_identity_report(
+        keys=[
+            (BOB, "master", 5, "ed25519:m1"), (BOB, "self_signing", 6, "ed25519:s1"),
+            (BOB, "master", 11, "ed25519:m2"), (BOB, "self_signing", 12, "ed25519:s2"),
+            (ALICE, "master", 1, "ed25519:am"), (ALICE, "self_signing", 2, "ed25519:as"),
+        ],
+        devices=[
+            (BOB, "PHONE", bob_phone_name, 1_700_000_000_000),
+            (BOB, "NEWDEV", "Chrome", None),
+            (BOB, "APIDEV", None, None),
+            (ALICE, "LAPTOP", "Firefox", 1_700_000_000_000),
+        ],
+        signatures=[(BOB, "PHONE", "ed25519:s1"), (BOB, "NEWDEV", "ed25519:s2"), (ALICE, "LAPTOP", "ed25519:as")],
+    )
+
+
+def test_identity_table_flags_reset_and_untrusted_devices():
+    text = format_identity_table(identities())
+    warnings = [line for line in text.splitlines() if line.startswith("WARNING")]
+    assert all(BOB in line for line in warnings)
+    assert any("identity reset 1 time" in line for line in warnings)
+    assert any("PHONE" in line and "previous identity" in line for line in warnings)
+    assert any("APIDEV" in line and "never verified" in line for line in warnings)
+    assert not any("NEWDEV" in line for line in warnings)
+    assert "2 users, 1 with warnings" in text
+    assert ALICE in text
+
+
+def test_identity_table_escapes_device_names():
+    text = format_identity_table(identities(bob_phone_name="evil\x1b[2J\nWARNING @alice:localhost: forged"))
+    assert "\x1b" not in text
+    assert not any(line.startswith("WARNING @alice") for line in text.splitlines())
+
+
+def test_identity_table_states_what_the_server_cannot_know():
+    text = format_identity_table(identities())
+    assert "cannot tell" in text
+
+
+def test_identity_json_is_machine_readable():
+    data = json.loads(format_identity_json(identities()))
+    bob = next(u for u in data["users"] if u["user_id"] == BOB)
+    assert bob["identity_resets"] == 1 and bob["warning"] is True
+    assert {d["device_id"]: d["trust"] for d in bob["devices"]} == {
+        "PHONE": "previous_identity", "NEWDEV": "verified", "APIDEV": "unverified",
+    }
+    assert data["summary"] == {"users": 2, "warnings": 1}
+    assert "cannot tell" in data["scope"]

@@ -122,7 +122,7 @@ read the room list and metadata, send messages, join rooms. Like the network eav
 
 What changed on the stand:
 
-- **Least privilege.** `audit_ro` now reads only the five tables the audit and these proofs use
+- **Least privilege.** `audit_ro` now reads only the tables the audit and these proofs use
   (`postgres/audit-grants.sql`, applied by `setup.ps1`). The same query now fails:
   `ERROR: permission denied for table access_tokens`. Live tests check that it cannot read
   `access_tokens`, `refresh_tokens`, `users`, `e2e_room_keys` or `device_inbox`.

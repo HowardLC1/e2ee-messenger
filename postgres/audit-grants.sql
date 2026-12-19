@@ -21,5 +21,8 @@ GRANT SELECT ON
     current_state_events,   -- current encryption state  (e2ee-audit)
     events,                 -- event type, sender, time  (e2ee-audit, Proof 1)
     event_json,             -- event bodies / ciphertext (e2ee-audit, Proof 1)
-    devices                 -- a user's devices          (Proof 3)
+    devices,                -- a user's devices          (e2ee-audit --identity, Proof 3)
+    -- Public keys and signatures only, no secrets: what --identity needs to spot identity resets.
+    e2e_cross_signing_keys,         -- every master / self-signing key ever uploaded
+    e2e_cross_signing_signatures    -- which of those keys signed which device
 TO audit_ro;

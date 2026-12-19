@@ -1,7 +1,8 @@
-"""Command line: e2ee-audit [--json] [--show-sample [N]] [--debug]
+"""Command line: e2ee-audit [--identity] [--json] [--show-sample [N]] [--debug]
 
-Exit codes: 0 every room is encrypted, 1 at least one WARNING,
-2 could not run the audit (including: no rooms to audit).
+Exit codes: 0 no WARNING (every room is encrypted; with --identity: no identity resets and
+every device verified by its owner), 1 at least one WARNING,
+2 could not run the audit (including: nothing to audit).
 """
 
 import argparse
@@ -12,7 +13,8 @@ from pathlib import Path
 import psycopg
 
 from . import db
-from .output import format_json, format_table
+from .identity import build_identity_report
+from .output import format_identity_json, format_identity_table, format_json, format_table
 from .report import build_report
 
 PASSWORD_VAR = "AUDIT_RO_PASSWORD"
@@ -26,6 +28,10 @@ def parse_args(argv):
     p = argparse.ArgumentParser(
         prog="e2ee-audit",
         description="Show what the admin of a Synapse server can read in its database.",
+    )
+    p.add_argument(
+        "--identity", action="store_true",
+        help="instead of rooms: identity resets, and devices their owner never verified",
     )
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p.add_argument(
@@ -44,6 +50,8 @@ def parse_args(argv):
     args = p.parse_args(argv)
     if args.show_sample is not None and args.show_sample < 1:
         p.error("--show-sample must be a positive number")
+    if args.identity and args.show_sample is not None:
+        p.error("--show-sample is for the room audit, not for --identity")
     return args
 
 
@@ -87,7 +95,10 @@ def run(args, connect) -> int:
             f"  Details: {str(e).strip()}"
         ) from e
     try:
-        data = db.fetch_all(conn, sample_chars=args.show_sample)
+        if args.identity:
+            data = db.fetch_identity(conn)
+        else:
+            data = db.fetch_all(conn, sample_chars=args.show_sample)
     except psycopg.errors.UndefinedTable as e:
         raise AuditError(
             f"database {args.dbname!r} at {where} has no Synapse tables. Is this a Synapse database?"
@@ -99,6 +110,16 @@ def run(args, connect) -> int:
         ) from e
     finally:
         conn.close()
+
+    if args.identity:
+        users = build_identity_report(data.keys, data.devices, data.signatures)
+        if not users:
+            raise AuditError(
+                f"no users with devices or identity keys in database {args.dbname!r} at {where}: "
+                "nothing to audit. Log in to the app first."
+            )
+        print(format_identity_json(users) if args.json else format_identity_table(users))
+        return 1 if any(u.warning for u in users) else 0
 
     reports = build_report(data.rooms, data.encryption, data.counts, data.samples)
     if not reports:

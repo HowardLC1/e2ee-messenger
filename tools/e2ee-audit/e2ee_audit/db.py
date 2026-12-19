@@ -59,6 +59,41 @@ def _query(conn, sql, params=None) -> list:
         return cur.fetchall()
 
 
+@dataclass
+class IdentityData:
+    keys: list
+    devices: list
+    signatures: list
+
+
+# Every master and self-signing key ever uploaded, one row per key id ("ed25519:<public key>").
+# Only public keys: cross-signing private keys never reach the server unencrypted.
+IDENTITY_KEYS_SQL = """
+SELECT k.user_id, k.keytype, k.stream_id, key_id
+FROM e2e_cross_signing_keys k, jsonb_object_keys(k.keydata::jsonb -> 'keys') AS key_id
+WHERE k.keytype = ANY(%s)
+"""
+
+# Visible devices only: Synapse also stores each cross-signing key as a hidden "device".
+DEVICES_SQL = "SELECT user_id, device_id, display_name, last_seen FROM devices WHERE NOT hidden"
+
+# A user's own keys signing their own devices (signatures of other users' keys are left out).
+SIGNATURES_SQL = """
+SELECT user_id, target_device_id, key_id
+FROM e2e_cross_signing_signatures
+WHERE user_id = target_user_id
+"""
+
+
+def fetch_identity(conn) -> IdentityData:
+    """Run every query the identity report needs."""
+    return IdentityData(
+        keys=_query(conn, IDENTITY_KEYS_SQL, (["master", "self_signing"],)),
+        devices=_query(conn, DEVICES_SQL),
+        signatures=_query(conn, SIGNATURES_SQL),
+    )
+
+
 def fetch_all(conn, sample_chars: int | None) -> AuditData:
     """Run every query the report needs. Samples are read only when sample_chars is given."""
     return AuditData(

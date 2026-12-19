@@ -64,3 +64,14 @@ def test_audit_role_cannot_read_secrets(conn, table):
         with conn.cursor() as cur:
             cur.execute(f"SELECT 1 FROM {table} LIMIT 1")
     conn.rollback()
+
+
+def test_identity_queries_run_against_real_schema(conn):
+    data = db.fetch_identity(conn)
+    for user_id, keytype, stream_id, key_id in data.keys:
+        assert user_id.startswith("@") and keytype in ("master", "self_signing")
+        assert isinstance(stream_id, int) and key_id.startswith("ed25519:")
+    for user_id, device_id, _, _ in data.devices:
+        assert user_id.startswith("@") and device_id
+    for user_id, device_id, key_id in data.signatures:
+        assert user_id.startswith("@") and key_id.startswith("ed25519:")

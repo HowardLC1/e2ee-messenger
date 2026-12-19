@@ -47,9 +47,10 @@ What I built (MIT, see [LICENSE](LICENSE)):
   The scripts work around two Windows PowerShell 5.1 quirks that silently corrupted passwords
   (a UTF-8 BOM on piped input, stripped quotes in native arguments).
 - **`e2ee-audit`** (`tools/e2ee-audit`): a Python tool that looks at the Synapse database the way its admin
-  would and reports, room by room, whether messages are stored encrypted or readable. 44 tests, including
+  would and reports, room by room, whether messages are stored encrypted or readable, and with `--identity`
+  spots identity resets like the one in Proof 3. 63 tests, including
   live checks of its SQL against the real Synapse schema.
-- **A least-privilege database role** for the audit (`audit_ro`): it can only read the five tables the audit
+- **A least-privilege database role** for the audit (`audit_ro`): it can only read the tables the audit
   needs, so the tool *cannot* change anything, and cannot read login tokens, which Synapse keeps in plain text
   (a review found the first version could, see [Proof 1, section 5](docs/01-database.md)).
 - **Expiring logins:** access tokens stop working 24 hours after login instead of never.
@@ -142,6 +143,10 @@ python -m venv .venv
 | `0` | every room stores messages encrypted |
 | `1` | at least one room stores readable messages (each one is listed as a `WARNING`) |
 | `2` | the audit could not run (stand not started, wrong password, no rooms yet) |
+
+`--identity` switches to the defender's view of [Proof 3](docs/03-devices.md): for each user, how many times
+their identity was reset, and which devices are verified by the current identity, only by a replaced one,
+or never. Exit code `1` then means at least one reset or one device its owner never verified.
 
 `--json` prints machine-readable output. Run the tests with
 `.\.venv\Scripts\python -m pip install -e ".\tools\e2ee-audit[test]"` and then `.\.venv\Scripts\python -m pytest tools\e2ee-audit`.

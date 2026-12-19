@@ -94,6 +94,30 @@ The server knows bob suddenly has more devices, and when each was used (from the
 Searching the whole database for either code word still finds nothing: `Heron-Silver` 0 rows,
 `Ibis-Amber` 0 rows. `e2ee-audit` still reports the room as `encrypted`.
 
+### Detecting it from the server: `e2ee-audit --identity`
+
+Added on 2026-12-19. The server cannot read the messages, but it does store everyone's public
+cross-signing keys, and it keeps every master key ever uploaded. So it can see that bob's identity was
+replaced, and which of his devices each identity vouched for. Run on this stand afterwards:
+
+```
+USER                RESETS  VERIFIED  PREVIOUS_ID  UNVERIFIED
+@alice:localhost    1       1         1            2
+@bob:localhost      1       1         1            5
+
+WARNING @bob:localhost: identity reset 1 time (a new master key was uploaded)
+WARNING @bob:localhost: device TDAFJICTVQ (localhost:8080: Chrome на Windows) is verified only by a previous identity
+...
+```
+
+That is the attack, seen from the server: one reset, and bob's real phone (`TDAFJICTVQ`) left verified only by
+the identity that was replaced, while the attacker's session (`KSEBHWXQWG`) is the one device the new identity
+vouches for. The five unverified devices are API and tunnel logins that never took part in verification.
+
+alice shows a reset too, and that one was harmless: it is her own fresh login after losing her browser
+session (the side effect below). The two look the same from the server, which is why the tool says it
+*cannot tell who* reset an identity and leaves the question to a person, through another channel.
+
 ## A side effect I did not plan
 
 During the experiment the browser restarted and alice's old session was gone. She logged in again, and her
